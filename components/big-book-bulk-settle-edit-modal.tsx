@@ -416,20 +416,18 @@ export function BigBookBulkSettleEditModal({
             })}{" "}
             {mixedCreditCurrency ? "(mixed currencies)" : creditCurrency}
           </p>
-          {draft.credits.length <= 8 ? (
-            <ul className="mt-2 max-h-32 space-y-1 overflow-y-auto text-xs text-muted">
-              {draft.credits.map((credit) => (
-                <li key={credit.id} className="truncate">
-                  {credit.entry_date} · {credit.explanation} ·{" "}
-                  {formatAmount(credit.amount, {
-                    minimumFractionDigits: 0,
-                    maximumFractionDigits: 4
-                  })}{" "}
-                  {credit.currency_code}
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <ul className="mt-2 max-h-32 space-y-1 overflow-y-auto text-xs text-muted">
+            {draft.credits.map((credit) => (
+              <li key={credit.id} className="truncate">
+                {credit.entry_date} · {credit.explanation} ·{" "}
+                {formatAmount(credit.amount, {
+                  minimumFractionDigits: 0,
+                  maximumFractionDigits: 4
+                })}{" "}
+                {credit.currency_code}
+              </li>
+            ))}
+          </ul>
         </div>
 
         {draft.mode === "single" && mixedCreditCurrency ? (
