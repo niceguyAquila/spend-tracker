@@ -202,10 +202,31 @@ describe("big book groups route PATCH", () => {
       is_debt: true,
       is_future_credit: false,
       remark: null,
-      vendor_id: null
+      vendor_id: null,
+      currency_code: "IDR"
     });
     expect(args.p_entries[1]).toMatchObject({ id: null, is_credit: true, is_future_credit: true });
     expect(purgeMock).not.toHaveBeenCalled();
+  });
+
+  it("forwards a currency change on each group member", async () => {
+    rpcMock.mockResolvedValue({
+      data: { updated_ids: [PLAIN, OBLIGATION], inserted_ids: [], deleted_ids: [] },
+      error: null
+    });
+    const { PATCH } = await import("@/app/api/big-book/groups/route");
+    const response = await PATCH(
+      patchRequest({
+        entries: [
+          entryPayload(PLAIN, { currency_code: "MYR" }),
+          entryPayload(OBLIGATION, { currency_code: "USDT" })
+        ]
+      })
+    );
+
+    expect(response.status).toBe(200);
+    const entries = rpcMock.mock.calls[0][1].p_entries;
+    expect(entries.map((entry: { currency_code: string }) => entry.currency_code)).toEqual(["MYR", "USDT"]);
   });
 
   it("drains the attachment purge queue when rows were removed", async () => {

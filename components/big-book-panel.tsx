@@ -1641,6 +1641,7 @@ export function BigBookPanel({
   }
 
   function startEditEntry(row: BigBookEntry) {
+    setError(null);
     setOpenActionMenu(null);
     setEditingGroupId(null);
     setEditingGroupMeta(null);
@@ -1655,6 +1656,7 @@ export function BigBookPanel({
   }
 
   function startEditGroup(group: BigBookEntryGroup, entries: BigBookEntry[]) {
+    setError(null);
     setOpenActionMenu(null);
     setEditingEntryId(null);
     setEditingEntryMeta(null);
@@ -1706,10 +1708,12 @@ export function BigBookPanel({
       if (handleUnauthorizedResponse(response)) return;
       const data = await response.json();
       if (!response.ok && data.code === "group_changed") {
+        setPendingEditConfirm(false);
         handleOptimisticConflict(typeof data.error === "string" ? data.error : OPTIMISTIC_CONFLICT_MESSAGE);
         return;
       }
       if (!response.ok) {
+        setPendingEditConfirm(false);
         setError(extractApiError(data.error, "Failed to update grouped transaction."));
         return;
       }
@@ -1838,6 +1842,7 @@ export function BigBookPanel({
       if (handleUnauthorizedResponse(response)) return;
       const data = await response.json();
       if (!response.ok) {
+        setPendingEditConfirm(false);
         if (response.status === 409 || data.code === "optimistic_conflict") {
           handleOptimisticConflict(
             typeof data.error === "string" ? data.error : OPTIMISTIC_CONFLICT_MESSAGE
@@ -3515,6 +3520,7 @@ export function BigBookPanel({
             </span>
           </p>
         )}
+        {error ? <p className="mb-3 text-sm text-[rgb(var(--danger))]">{error}</p> : null}
         {editingGroupId ? (
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -91,7 +91,7 @@ function parseUpdateGroupError(error: RpcError): UpdateGroupError {
       return { code: "invalid_command", message: error.details || "Invalid group update." };
     default:
       // trg_settlement_entry_guard raises PT409 with a human message when a
-      // payment's amount/currency/rate/direction or a paid obligation's type changes.
+      // payment's amount/rate/direction or a paid obligation's type or currency changes.
       if (error.code === "PT409") {
         return { code: "settlement_locked", message: error.message || "This change is not allowed." };
       }
