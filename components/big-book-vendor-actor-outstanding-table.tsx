@@ -27,6 +27,10 @@ import {
   parentCheckState,
   type ParentCheckState
 } from "@/lib/big-book/outstanding-parent-check-state";
+import {
+  creditsIncludedInSettle,
+  initialPerCreditIncludedIds
+} from "@/lib/big-book/per-credit-settle-selection";
 
 const CURRENCY_ORDER = ["IDR", "MYR", "USDT", "TRX"] as const;
 
@@ -114,6 +118,16 @@ function extractApiError(error: unknown, fallback: string) {
   return fallback;
 }
 
+function settleCurrencyLabel(
+  credits: readonly { currency_code: string }[],
+  fallback: string
+) {
+  const currencies = new Set(credits.map((credit) => credit.currency_code));
+  if (currencies.size === 1) return [...currencies][0];
+  if (currencies.size > 1) return `${currencies.size} currencies`;
+  return fallback;
+}
+
 export function BigBookVendorActorOutstandingTable({
   rows,
   detailFilters,
@@ -131,6 +145,7 @@ export function BigBookVendorActorOutstandingTable({
   const [selectedCreditIds, setSelectedCreditIds] = useState<Set<string>>(() => new Set());
   const [pendingSettle, setPendingSettle] = useState<PendingBulkSettle | null>(null);
   const [settleMode, setSettleMode] = useState<BulkSettleMode>("single");
+  const [perCreditIncludedIds, setPerCreditIncludedIds] = useState<Set<string>>(() => new Set());
   const [editDraft, setEditDraft] = useState<BulkSettleEditDraft | null>(null);
   const [settleSubmitting, setSettleSubmitting] = useState(false);
   const [settleError, setSettleError] = useState<string | null>(null);
@@ -351,6 +366,41 @@ export function BigBookVendorActorOutstandingTable({
     syncParentSelectionFromCredits(row, nextCredits);
   }
 
+  function openSettleChooser(pending: PendingBulkSettle) {
+    setSettleMode("single");
+    setEditDraft(null);
+    setSettleError(null);
+    setPerCreditIncludedIds(
+      initialPerCreditIncludedIds(
+        pending.credits.map((credit) => credit.id),
+        selectedCreditIds
+      )
+    );
+    setPendingSettle(pending);
+  }
+
+  function togglePerCreditIncluded(creditId: string) {
+    setSettleError(null);
+    setPerCreditIncludedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(creditId)) next.delete(creditId);
+      else next.add(creditId);
+      return next;
+    });
+  }
+
+  function setAllPerCreditIncluded(creditIds: string[], selected: boolean) {
+    setSettleError(null);
+    setPerCreditIncludedIds((prev) => {
+      const next = new Set(prev);
+      for (const id of creditIds) {
+        if (selected) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  }
+
   async function prepareSettleFromRow(row: BigBookVendorActorOutstandingRow) {
     setSettleError(null);
     setSettleMessage(null);
@@ -365,17 +415,16 @@ export function BigBookVendorActorOutstandingTable({
         );
         return;
       }
-      const totalAmount = detailRows.reduce((sum, entry) => sum + entry.amount, 0);
-      setSettleMode("single");
-      setEditDraft(null);
-      setPendingSettle({
-        credits: detailRows.map((entry) => ({
-          id: entry.id,
-          amount: entry.amount,
-          currency_code: entry.currency_code as BulkSettleCurrency,
-          explanation: entry.explanation,
-          entry_date: entry.entry_date
-        })),
+      const credits = detailRows.map((entry) => ({
+        id: entry.id,
+        amount: entry.amount,
+        currency_code: entry.currency_code as BulkSettleCurrency,
+        explanation: entry.explanation,
+        entry_date: entry.entry_date
+      }));
+      const totalAmount = credits.reduce((sum, entry) => sum + entry.amount, 0);
+      openSettleChooser({
+        credits,
         totalAmount,
         currency: row.currency,
         label: `${row.type_name} · Actor ${row.actor_display_name}`
@@ -449,9 +498,7 @@ export function BigBookVendorActorOutstandingTable({
       const currencyLabel =
         currencies.size === 1 ? [...currencies][0] : `${currencies.size} currencies`;
 
-      setSettleMode("single");
-      setEditDraft(null);
-      setPendingSettle({
+      openSettleChooser({
         credits,
         totalAmount,
         currency: currencyLabel,
@@ -586,10 +633,23 @@ export function BigBookVendorActorOutstandingTable({
 
   function openEditDialogFromChooser() {
     if (!pendingSettle) return;
+    const credits = creditsIncludedInSettle(
+      pendingSettle.credits,
+      settleMode,
+      perCreditIncludedIds
+    );
+    if (!credits.length) {
+      setSettleError(
+        isFutureKind
+          ? "Select at least one Future Credit to settle. Unchecked lines stay open."
+          : "Select at least one credit to settle. Unchecked lines stay open."
+      );
+      return;
+    }
     setSettleError(null);
     setEditDraft({
       mode: settleMode,
-      credits: pendingSettle.credits,
+      credits,
       label: pendingSettle.label,
       clientRequestId: crypto.randomUUID()
     });
@@ -780,6 +840,20 @@ export function BigBookVendorActorOutstandingTable({
     return pending;
   }, [selectedCreditIds, selectedRowKeys, rows, detailFilters, detailsByKey, creditKind]);
 
+  const creditsChosenForSettle = pendingSettle
+    ? creditsIncludedInSettle(pendingSettle.credits, settleMode, perCreditIncludedIds)
+    : [];
+  const showPerCreditLinePicker =
+    settleMode === "per_credit" && (pendingSettle?.credits.length ?? 0) > 1;
+  const settleChooserBlocked = showPerCreditLinePicker && creditsChosenForSettle.length === 0;
+  const chosenSettleTotal = creditsChosenForSettle.reduce((sum, credit) => sum + credit.amount, 0);
+  const chosenSettleCurrency = settleCurrencyLabel(
+    creditsChosenForSettle,
+    pendingSettle?.currency ?? ""
+  );
+  const lineNoun = isFutureKind ? "Future Credit" : "credit";
+  const lineNounPlural = isFutureKind ? "Future Credits" : "credits";
+
   return (
     <div className="mt-4 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -942,25 +1016,37 @@ export function BigBookVendorActorOutstandingTable({
         confirmLabel="Continue to edit settlement"
         confirming={false}
         closeOnBackdrop={false}
-        confirmDisabled={!pendingSettle}
+        confirmDisabled={!pendingSettle || settleChooserBlocked}
         onConfirm={openEditDialogFromChooser}
         description={
           pendingSettle ? (
             <div className="space-y-3 text-sm">
               <p>
-                Settling <span className="font-medium">{pendingSettle.credits.length}</span> open
-                {isFutureKind ? " Future Credit" : " credit"}
-                {pendingSettle.credits.length === 1 ? "" : "s"} for{" "}
-                <span className="font-medium">{pendingSettle.label}</span>.
+                {showPerCreditLinePicker ? (
+                  <>
+                    Settling{" "}
+                    <span className="font-medium">{creditsChosenForSettle.length}</span> of{" "}
+                    <span className="font-medium">{pendingSettle.credits.length}</span> open{" "}
+                    {lineNounPlural} for <span className="font-medium">{pendingSettle.label}</span>.
+                    Unchecked lines stay open.
+                  </>
+                ) : (
+                  <>
+                    Settling{" "}
+                    <span className="font-medium">{creditsChosenForSettle.length}</span> open{" "}
+                    {creditsChosenForSettle.length === 1 ? lineNoun : lineNounPlural} for{" "}
+                    <span className="font-medium">{pendingSettle.label}</span>.
+                  </>
+                )}
               </p>
               <p>
                 Total:{" "}
                 <span className="font-medium">
-                  {formatAmount(pendingSettle.totalAmount, {
+                  {formatAmount(chosenSettleTotal, {
                     minimumFractionDigits: 0,
                     maximumFractionDigits: 4
                   })}{" "}
-                  {pendingSettle.currency}
+                  {chosenSettleCurrency}
                 </span>
               </p>
               <p className="text-xs text-muted">
@@ -977,12 +1063,15 @@ export function BigBookVendorActorOutstandingTable({
                     className="mt-1"
                     name="bulk-settle-mode"
                     checked={settleMode === "single"}
-                    onChange={() => setSettleMode("single")}
+                    onChange={() => {
+                      setSettleError(null);
+                      setSettleMode("single");
+                    }}
                   />
                   <span>
                     <span className="font-medium">One settlement for all</span>
                     <span className="mt-0.5 block text-xs text-muted">
-                      Default. Opens one settlement editor covering the selected credits.
+                      Default. One settlement covering every line in this set.
                     </span>
                   </span>
                 </label>
@@ -992,16 +1081,35 @@ export function BigBookVendorActorOutstandingTable({
                     className="mt-1"
                     name="bulk-settle-mode"
                     checked={settleMode === "per_credit"}
-                    onChange={() => setSettleMode("per_credit")}
+                    onChange={() => {
+                      setSettleError(null);
+                      setSettleMode("per_credit");
+                    }}
                   />
                   <span>
                     <span className="font-medium">One settlement per credit</span>
                     <span className="mt-0.5 block text-xs text-muted">
-                      Opens the settlement editor, then creates one payment per selected credit.
+                      {pendingSettle.credits.length > 1
+                        ? `Choose which ${lineNounPlural} to settle. Each chosen line gets its own settlement. Lines you leave unchecked stay open.`
+                        : "Opens the settlement editor, then creates one settlement for this line."}
                     </span>
                   </span>
                 </label>
               </fieldset>
+              {showPerCreditLinePicker ? (
+                <PerCreditLinePicker
+                  credits={pendingSettle.credits}
+                  includedIds={perCreditIncludedIds}
+                  lineNoun={lineNoun}
+                  onToggle={togglePerCreditIncluded}
+                  onSetAll={setAllPerCreditIncluded}
+                />
+              ) : null}
+              {settleChooserBlocked ? (
+                <p className="text-[rgb(var(--danger))]">
+                  Select at least one {lineNoun}. Unchecked lines stay open.
+                </p>
+              ) : null}
               {settleError ? <p className="text-[rgb(var(--danger))]">{settleError}</p> : null}
             </div>
           ) : null
@@ -1434,5 +1542,74 @@ function OutstandingNestedTableLoaded({
         </tbody>
       </table>
     </div>
+  );
+}
+
+function PerCreditLinePicker({
+  credits,
+  includedIds,
+  lineNoun,
+  onToggle,
+  onSetAll
+}: {
+  credits: BulkSettleCreditDraft[];
+  includedIds: Set<string>;
+  lineNoun: string;
+  onToggle: (creditId: string) => void;
+  onSetAll: (creditIds: string[], selected: boolean) => void;
+}) {
+  const selectAllRef = useRef<HTMLInputElement>(null);
+  const creditIds = credits.map((credit) => credit.id);
+  const allSelected = creditIds.every((id) => includedIds.has(id));
+  const someSelected = creditIds.some((id) => includedIds.has(id));
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected && !allSelected;
+    }
+  }, [someSelected, allSelected]);
+
+  return (
+    <fieldset className="space-y-2 rounded-md border border-[rgb(var(--border))] p-3">
+      <legend className="px-1 text-xs font-medium uppercase text-muted">Lines to settle</legend>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          ref={selectAllRef}
+          type="checkbox"
+          className="h-4 w-4"
+          aria-label={`Select all ${lineNoun} lines to settle`}
+          aria-checked={someSelected && !allSelected ? "mixed" : allSelected}
+          checked={allSelected}
+          onChange={() => onSetAll(creditIds, !allSelected)}
+        />
+        <span className="font-medium">Select all</span>
+      </label>
+      <ul className="max-h-48 space-y-1 overflow-y-auto">
+        {credits.map((credit) => (
+          <li key={credit.id}>
+            <label className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                className="mt-1 h-4 w-4"
+                aria-label={`Settle ${lineNoun} ${credit.explanation}`}
+                checked={includedIds.has(credit.id)}
+                onChange={() => onToggle(credit.id)}
+              />
+              <span className="min-w-0">
+                <span className="block truncate">{credit.explanation}</span>
+                <span className="block text-xs text-muted">
+                  {formatDateDisplay(credit.entry_date)} ·{" "}
+                  {formatAmount(credit.amount, {
+                    minimumFractionDigits: 0,
+                    maximumFractionDigits: 4
+                  })}{" "}
+                  {credit.currency_code}
+                </span>
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </fieldset>
   );
 }

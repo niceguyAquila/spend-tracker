@@ -62,6 +62,7 @@ export function BigBookOutstandingTabs({
             Open actualized credits (not yet marked settled) grouped by Type + Actor + Currency. The
             Vendor (Owes) column shows the ledger type. Expand a row for a flat list of open credits
             (vendor name shown as line metadata). Settle one row or multi-select for bulk settlement.
+            One settlement per credit lets you choose which lines to settle and leave the rest open.
           </p>
           <BigBookVendorActorOutstandingTable
             rows={vendorActorOutstanding}
@@ -77,6 +78,8 @@ export function BigBookOutstandingTabs({
           <p className="mt-1 text-sm text-muted">
             Obligations expected later, grouped by Type + Actor + Currency — excluded from cash
             totals until Actualize. Settlements (inflow) are allowed without actualizing first.
+            One settlement per credit lets you choose which Future Credit lines to settle and leave
+            the rest open.
           </p>
           <BigBookVendorActorOutstandingFutureTable
             rows={vendorActorOutstandingFuture}
