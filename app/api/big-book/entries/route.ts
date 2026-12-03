@@ -364,8 +364,8 @@ export async function PATCH(request: Request) {
   const isFutureCredit = isCredit && Boolean(payload.is_future_credit);
   const isDebt = isCredit ? false : Boolean(payload.is_debt);
 
-  // Payment amount, currency, rate and links are fixed once allocated (database guard);
-  // retargeting a settlement is delete + record again.
+  // Payment amount, rate, and cash flow are fixed once allocated (database guard).
+  // Currency can be corrected. Retargeting a settlement is delete + record again.
   const { data: updated, error } = await supabase
     .from("business_ledger_entries")
     .update({

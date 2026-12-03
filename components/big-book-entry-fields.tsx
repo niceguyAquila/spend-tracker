@@ -278,26 +278,32 @@ export function BigBookEntryFields({
     });
   }
 
+  // Latest form, so a late vendor-type or KURS sync cannot write an older
+  // currency back over a change the user just made.
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
   // Safety net: when Type is already selected (default create Type) or maps arrive,
   // keep Vendor Type in sync with the mapping. Re-apply on every Type change; do not
   // overwrite a non-empty Vendor Type on first mount of an edit form.
   const prevTypeIdRef = useRef<string | null>(null);
   useEffect(() => {
+    const current = valueRef.current;
     const prevTypeId = prevTypeIdRef.current;
-    prevTypeIdRef.current = value.entry_type_id;
-    const mapped = mappedVendorTypeIdForType(value.entry_type_id, typeVendorTypeMaps);
+    prevTypeIdRef.current = current.entry_type_id;
+    const mapped = mappedVendorTypeIdForType(current.entry_type_id, typeVendorTypeMaps);
 
     if (prevTypeId === null) {
-      if (!value.vendor_type_id && mapped) {
-        onChange({ ...value, vendor_type_id: mapped, vendor_id: "" });
+      if (!current.vendor_type_id && mapped) {
+        onChange({ ...valueRef.current, vendor_type_id: mapped, vendor_id: "" });
       }
       return;
     }
 
-    if (prevTypeId !== value.entry_type_id && value.vendor_type_id !== mapped) {
+    if (prevTypeId !== current.entry_type_id && current.vendor_type_id !== mapped) {
       // applyTypeChange usually already set this; this covers any other Type updates.
       onChange({
-        ...value,
+        ...valueRef.current,
         vendor_type_id: mapped,
         vendor_id: ""
       });
@@ -323,8 +329,8 @@ export function BigBookEntryFields({
     const nextAmount = formatAmountInput(
       String(computeSettlementAmountFromCredit(Math.abs(settlesEntry.amount), rate))
     );
-    if (nextAmount !== value.amount) {
-      onChange({ ...value, amount: nextAmount });
+    if (nextAmount !== valueRef.current.amount) {
+      onChange({ ...valueRef.current, amount: nextAmount });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -337,31 +343,32 @@ export function BigBookEntryFields({
   // Recompute KURS companion amount whenever main amount or rate changes.
   // Manual edits to kurs_amount stick until A or r changes again.
   useEffect(() => {
+    const current = valueRef.current;
     if (!showKursFields) {
-      if (value.kurs_rate || value.kurs_amount) {
-        onChange({ ...value, kurs_rate: "", kurs_amount: "" });
+      if (current.kurs_rate || current.kurs_amount) {
+        onChange({ ...valueRef.current, kurs_rate: "", kurs_amount: "" });
       }
       return;
     }
-    const rateRaw = value.kurs_rate.trim();
+    const rateRaw = current.kurs_rate.trim();
     if (!rateRaw) {
-      if (value.kurs_amount) onChange({ ...value, kurs_amount: "" });
+      if (current.kurs_amount) onChange({ ...valueRef.current, kurs_amount: "" });
       return;
     }
-    const mainAmount = Number(parseAmountInput(value.amount));
+    const mainAmount = Number(parseAmountInput(current.amount));
     const rate = Number(parseAmountInput(rateRaw));
     if (!Number.isFinite(mainAmount) || mainAmount <= 0 || !Number.isFinite(rate)) {
-      if (value.kurs_amount) onChange({ ...value, kurs_amount: "" });
+      if (current.kurs_amount) onChange({ ...valueRef.current, kurs_amount: "" });
       return;
     }
     const computed = mainAmount * (1 - rate);
     if (!Number.isFinite(computed) || computed <= 0) {
-      if (value.kurs_amount) onChange({ ...value, kurs_amount: "" });
+      if (current.kurs_amount) onChange({ ...valueRef.current, kurs_amount: "" });
       return;
     }
     const nextAmount = formatAmountInput(String(Math.round(computed * 1e4) / 1e4));
-    if (nextAmount !== value.kurs_amount) {
-      onChange({ ...value, kurs_amount: nextAmount });
+    if (nextAmount !== valueRef.current.kurs_amount) {
+      onChange({ ...valueRef.current, kurs_amount: nextAmount });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showKursFields, value.amount, value.kurs_rate]);
@@ -413,16 +420,16 @@ export function BigBookEntryFields({
       </label>
       <label className="text-sm">
         Amount *
-        <div className="mt-1 flex overflow-hidden rounded-md border border-[rgb(var(--border))] focus-within:shadow-[0_0_0_3px_rgba(var(--focus),0.25)]">
+        <div className="mt-1 flex rounded-md border border-[rgb(var(--border))] focus-within:shadow-[0_0_0_3px_rgba(var(--focus),0.25)]">
           <input
-            className="min-w-0 flex-1 border-0 bg-[rgb(var(--surface))] px-3 py-2 text-right text-base font-medium text-[rgb(var(--text))] focus:outline-none"
+            className="min-w-0 flex-1 rounded-l-md border-0 bg-[rgb(var(--surface))] px-3 py-2 text-right text-base font-medium text-[rgb(var(--text))] focus:outline-none"
             inputMode="decimal"
             placeholder="0"
             value={value.amount}
             onChange={(event) => patch({ amount: formatAmountInput(event.target.value) })}
           />
           <select
-            className="shrink-0 border-0 border-l border-[rgb(var(--border))] bg-[rgb(var(--surface-muted))] px-2 py-2 text-sm font-medium text-[rgb(var(--text))] focus:outline-none"
+            className="relative z-10 shrink-0 rounded-r-md border-0 border-l border-[rgb(var(--border))] bg-[rgb(var(--surface-muted))] px-2 py-2 text-sm font-medium text-[rgb(var(--text))] focus:outline-none"
             value={value.currency_code}
             onChange={(event) => {
               const nextCurrency = event.target.value as EntryFormState["currency_code"];
