@@ -813,7 +813,7 @@ function DebtNestedTable({
               <td className="px-3 py-1.5">
                 <Link
                   href={`/dashboard/big-book?entryId=${entry.id}#ledger-records`}
-                  className="text-xs text-[rgb(var(--info))] underline"
+                  className="btn-secondary btn-sm whitespace-nowrap"
                   onClick={(event) => event.stopPropagation()}
                 >
                   View in ledger

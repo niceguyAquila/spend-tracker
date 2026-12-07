@@ -24,6 +24,7 @@ import type {
   BigBookVendorType
 } from "@/lib/types";
 import { handleUnauthorizedResponse, secureFetch } from "@/lib/client/auth-fetch";
+import { showFutureCreditActualize } from "@/lib/big-book/future-credit-actualize";
 import { downloadCsvBlob, readExportErrorMessage } from "@/lib/client/csv-download";
 import {
   createEmptyEntryForm,
@@ -2973,7 +2974,7 @@ export function BigBookPanel({
                 >
                   Manage attachments
                 </button>
-                {targetRow.is_credit && targetRow.is_future_credit ? (
+                {showFutureCreditActualize && targetRow.is_credit && targetRow.is_future_credit ? (
                   <button
                     className="block w-full rounded px-2 py-1 text-left text-sm hover:bg-[rgb(var(--surface-muted))]"
                     role="menuitem"

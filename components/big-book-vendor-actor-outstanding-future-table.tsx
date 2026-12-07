@@ -13,7 +13,7 @@ type Props = {
   emptyMessage?: string;
 };
 
-/** Future Credit outstanding: settle/invoice allowed; Actualize remains optional. */
+/** Future Credit outstanding: settle and invoice. Actualize stays hidden for now. */
 export function BigBookVendorActorOutstandingFutureTable({
   rows,
   detailFilters,

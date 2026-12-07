@@ -45,7 +45,7 @@ export function BigBookOutstandingTabs({
   detailFilters,
   onChanged,
   title = "Outstanding by Vendor / Group and Actor",
-  description = "Credit and Future Credit can be settled or invoiced. Both are grouped by Type + Actor + Currency; Future Credit stays out of cash totals until Actualize. Debt payments create Out ledger entries."
+  description = "Credit and Future Credit can be settled or invoiced. Both are grouped by Type + Actor + Currency. Future Credit stays out of cash totals. Debt payments create Out ledger entries."
 }: Props) {
   const [outstandingTab, setOutstandingTab] = useState<OutstandingTabId>("credit");
   const [transactionTypeKey, setTransactionTypeKey] = useState(ALL_TRANSACTION_TYPES_KEY);

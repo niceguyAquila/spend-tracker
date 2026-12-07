@@ -27,6 +27,7 @@ import {
   parentCheckState,
   type ParentCheckState
 } from "@/lib/big-book/outstanding-parent-check-state";
+import { showFutureCreditActualize } from "@/lib/big-book/future-credit-actualize";
 import {
   creditsIncludedInSettle,
   initialPerCreditIncludedIds
@@ -1305,7 +1306,7 @@ function OutstandingSummaryRows({
             >
               {invoiceLoading ? "Loading…" : "Create invoice"}
             </button>
-            {isFutureKind ? (
+            {isFutureKind && showFutureCreditActualize ? (
               <button
                 type="button"
                 className="btn-secondary btn-sm !border-[rgb(var(--warning)/0.45)] !text-[rgb(var(--warning))] hover:!bg-[rgb(var(--warning)/0.12)]"
@@ -1458,7 +1459,7 @@ function OutstandingNestedTableLoaded({
             <th className="px-3 py-1.5 font-medium">Amount</th>
             <th className="px-3 py-1.5 font-medium">Remark</th>
             <th className="px-3 py-1.5 font-medium">Ledger</th>
-            {isFutureKind ? (
+            {isFutureKind && showFutureCreditActualize ? (
               <th className="px-3 py-1.5 font-medium text-right">Actions</th>
             ) : null}
           </tr>
@@ -1531,13 +1532,13 @@ function OutstandingNestedTableLoaded({
                 <td className="px-3 py-1.5">
                   <Link
                     href={`/dashboard/big-book?entryId=${entry.id}#ledger-records`}
-                    className="text-xs text-[rgb(var(--info))] underline"
+                    className="btn-secondary btn-sm whitespace-nowrap"
                     onClick={(event) => event.stopPropagation()}
                   >
                     View in ledger
                   </Link>
                 </td>
-                {isFutureKind ? (
+                {isFutureKind && showFutureCreditActualize ? (
                   <td className="px-3 py-1.5 text-right">
                     <button
                       type="button"
