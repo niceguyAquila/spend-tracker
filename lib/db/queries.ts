@@ -4,6 +4,7 @@ import { collectRangePages } from "@/lib/db/range-pages";
 import { perfStart } from "@/lib/perf";
 import { callRequiredRpc } from "@/lib/db/required-rpc";
 import { computeBigBookCreditStatus } from "@/lib/big-book/credit";
+import type { OpenObligationRecord } from "@/lib/big-book/obligation-edit";
 import {
   computeBigBookDebtStatus,
   toVendorActorOutstandingDebtRows,
@@ -1922,5 +1923,56 @@ export async function getBigBookVendorActorOutstandingDebtEntries(params: {
   return {
     rows,
     totalCount: typeof count === "number" ? count : rows.length
+  };
+}
+
+const OPEN_OBLIGATION_CURRENCIES = new Set(["IDR", "MYR", "USDT", "TRX"]);
+
+/** Full row used to prefill Edit on an open credit, future credit, or debt. */
+export async function getBigBookOpenObligationForEdit(
+  id: string
+): Promise<OpenObligationRecord | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("business_ledger_entries")
+    .select(
+      "id, entry_date, entry_direction, entry_type_id, vendor_type_id, vendor_id, pocket_id, action_by_id, explanation, amount, currency_code, remark, responsible_actor_id, is_credit, is_future_credit, is_debt, credit_settled_at, debt_settled_at, updated_at"
+    )
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) return null;
+
+  const currency = String(data.currency_code);
+  if (!OPEN_OBLIGATION_CURRENCIES.has(currency)) {
+    throw new Error(`Unsupported currency on entry ${id}.`);
+  }
+  const direction =
+    data.entry_direction === "profit" ? "profit" : data.entry_direction === "spending" ? "spending" : null;
+  if (!direction) {
+    throw new Error(`Unsupported cash flow on entry ${id}.`);
+  }
+
+  return {
+    id: data.id,
+    entry_date: String(data.entry_date).slice(0, 10),
+    entry_direction: direction,
+    entry_type_id: data.entry_type_id ?? null,
+    vendor_type_id: data.vendor_type_id ?? null,
+    vendor_id: data.vendor_id ?? null,
+    pocket_id: data.pocket_id ?? null,
+    action_by_id: data.action_by_id ?? null,
+    explanation: data.explanation,
+    amount: Math.abs(Number(data.amount)),
+    currency_code: currency as OpenObligationRecord["currency_code"],
+    remark: data.remark ?? null,
+    responsible_actor_id: data.responsible_actor_id,
+    is_credit: Boolean(data.is_credit),
+    is_future_credit: Boolean(data.is_future_credit),
+    is_debt: Boolean(data.is_debt),
+    credit_settled_at: data.credit_settled_at ?? null,
+    debt_settled_at: data.debt_settled_at ?? null,
+    updated_at: data.updated_at
   };
 }

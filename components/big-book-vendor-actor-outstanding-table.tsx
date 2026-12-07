@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { BigBookOpenObligationEditModal } from "@/components/big-book-open-obligation-edit-modal";
 import type {
   BigBookVendorActorOutstandingEntry,
   BigBookVendorActorOutstandingRow
@@ -134,6 +136,7 @@ export function BigBookVendorActorOutstandingTable({
   onSettled,
   creditKind = "credit"
 }: Props) {
+  const router = useRouter();
   const isFutureKind = creditKind === "future";
   const columnCount = 8;
   const primarySortKey: SortKey = "type_name";
@@ -150,6 +153,7 @@ export function BigBookVendorActorOutstandingTable({
   const [settleSubmitting, setSettleSubmitting] = useState(false);
   const [settleError, setSettleError] = useState<string | null>(null);
   const [settleMessage, setSettleMessage] = useState<string | null>(null);
+  const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [rowSettleLoadingKey, setRowSettleLoadingKey] = useState<string | null>(null);
   const [invoiceSeed, setInvoiceSeed] = useState<InvoiceBuilderSeed | null>(null);
   const [invoiceLoadingKey, setInvoiceLoadingKey] = useState<string | null>(null);
@@ -965,6 +969,10 @@ export function BigBookVendorActorOutstandingTable({
                   onInvoiceRow={() => void prepareInvoiceFromRow(row)}
                   onActualizeRow={() => void prepareActualizeFromRow(row)}
                   onActualizeEntry={prepareActualizeFromEntry}
+                  onEditEntry={(entryId) => {
+                    setSettleError(null);
+                    setEditingEntryId(entryId);
+                  }}
                 />
               );
             })}
@@ -1177,6 +1185,25 @@ export function BigBookVendorActorOutstandingTable({
           }
         }}
       />
+
+      <BigBookOpenObligationEditModal
+        open={Boolean(editingEntryId)}
+        entryId={editingEntryId}
+        kind={isFutureKind ? "future_credit" : "credit"}
+        onOpenChange={(open) => {
+          if (!open) setEditingEntryId(null);
+        }}
+        onSaved={() => {
+          setEditingEntryId(null);
+          setSettleMessage(
+            isFutureKind ? "Future credit record updated." : "Credit record updated."
+          );
+          setDetailsByKey({});
+          setExpandedKeys(new Set());
+          if (onSettled) onSettled();
+          else router.refresh();
+        }}
+      />
     </div>
   );
 }
@@ -1199,7 +1226,8 @@ function OutstandingSummaryRows({
   onSettleRow,
   onInvoiceRow,
   onActualizeRow,
-  onActualizeEntry
+  onActualizeEntry,
+  onEditEntry
 }: {
   row: BigBookVendorActorOutstandingRow;
   index: number;
@@ -1219,6 +1247,7 @@ function OutstandingSummaryRows({
   onInvoiceRow: () => void;
   onActualizeRow: () => void;
   onActualizeEntry: (entry: BigBookVendorActorOutstandingEntry) => void;
+  onEditEntry: (entryId: string) => void;
 }) {
   const checkboxRef = useRef<HTMLInputElement>(null);
   const isFutureKind = creditKind === "future";
@@ -1327,6 +1356,7 @@ function OutstandingSummaryRows({
               onToggleCredit={onToggleCredit}
               onSetCreditsSelected={onSetCreditsSelected}
               onActualizeEntry={onActualizeEntry}
+              onEditEntry={onEditEntry}
             />
           </td>
         </tr>
@@ -1341,7 +1371,8 @@ function OutstandingNestedTable({
   selectedCreditIds,
   onToggleCredit,
   onSetCreditsSelected,
-  onActualizeEntry
+  onActualizeEntry,
+  onEditEntry
 }: {
   details: DetailState | undefined;
   creditKind: OutstandingCreditKind;
@@ -1349,6 +1380,7 @@ function OutstandingNestedTable({
   onToggleCredit: (creditId: string) => void;
   onSetCreditsSelected: (creditIds: string[], selected: boolean) => void;
   onActualizeEntry: (entry: BigBookVendorActorOutstandingEntry) => void;
+  onEditEntry: (entryId: string) => void;
 }) {
   const isFutureKind = creditKind === "future";
   if (!details || details.status === "loading") {
@@ -1380,6 +1412,7 @@ function OutstandingNestedTable({
       onToggleCredit={onToggleCredit}
       onSetCreditsSelected={onSetCreditsSelected}
       onActualizeEntry={onActualizeEntry}
+      onEditEntry={onEditEntry}
     />
   );
 }
@@ -1391,7 +1424,8 @@ function OutstandingNestedTableLoaded({
   selectedCreditIds,
   onToggleCredit,
   onSetCreditsSelected,
-  onActualizeEntry
+  onActualizeEntry,
+  onEditEntry
 }: {
   rows: BigBookVendorActorOutstandingEntry[];
   totalCount: number;
@@ -1400,6 +1434,7 @@ function OutstandingNestedTableLoaded({
   onToggleCredit: (creditId: string) => void;
   onSetCreditsSelected: (creditIds: string[], selected: boolean) => void;
   onActualizeEntry: (entry: BigBookVendorActorOutstandingEntry) => void;
+  onEditEntry: (entryId: string) => void;
 }) {
   const isFutureKind = creditKind === "future";
   const truncated = totalCount > rows.length;
@@ -1453,9 +1488,7 @@ function OutstandingNestedTableLoaded({
             <th className="px-3 py-1.5 font-medium">Amount</th>
             <th className="px-3 py-1.5 font-medium">Remark</th>
             <th className="px-3 py-1.5 font-medium">Ledger</th>
-            {isFutureKind ? (
-              <th className="px-3 py-1.5 font-medium text-right">Actions</th>
-            ) : null}
+            <th className="px-3 py-1.5 font-medium text-right">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -1522,20 +1555,33 @@ function OutstandingNestedTableLoaded({
                     View in ledger
                   </Link>
                 </td>
-                {isFutureKind ? (
-                  <td className="px-3 py-1.5 text-right">
+                <td className="px-3 py-1.5 text-right">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
                     <button
                       type="button"
-                      className="btn-secondary btn-sm !border-[rgb(var(--warning)/0.45)] !text-[rgb(var(--warning))] hover:!bg-[rgb(var(--warning)/0.12)]"
+                      className="btn-secondary btn-sm"
+                      aria-label={`Edit ${isFutureKind ? "future credit" : "credit"} ${entry.explanation}`}
                       onClick={(event) => {
                         event.stopPropagation();
-                        onActualizeEntry(entry);
+                        onEditEntry(entry.id);
                       }}
                     >
-                      Actualize
+                      Edit
                     </button>
-                  </td>
-                ) : null}
+                    {isFutureKind ? (
+                      <button
+                        type="button"
+                        className="btn-secondary btn-sm !border-[rgb(var(--warning)/0.45)] !text-[rgb(var(--warning))] hover:!bg-[rgb(var(--warning)/0.12)]"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onActualizeEntry(entry);
+                        }}
+                      >
+                        Actualize
+                      </button>
+                    ) : null}
+                  </div>
+                </td>
               </tr>
             );
           })}

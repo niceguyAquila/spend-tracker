@@ -42,6 +42,7 @@ import {
   settlementUndoCandidates,
   type SettlementUndoCandidate
 } from "@/lib/big-book/settlement-undo-candidates";
+import { isSettledObligation } from "@/lib/big-book/obligation-edit";
 import { LinkifyText } from "@/lib/linkify-text";
 import {
   classifyLedgerGroupTone,
@@ -1843,6 +1844,15 @@ export function BigBookPanel({
       const data = await response.json();
       if (!response.ok) {
         setPendingEditConfirm(false);
+        if (data.code === "obligation_settled") {
+          setError(
+            extractApiError(
+              data.error,
+              "This credit, future credit, or debt is already settled. Reopen it before editing."
+            )
+          );
+          return;
+        }
         if (response.status === 409 || data.code === "optimistic_conflict") {
           handleOptimisticConflict(
             typeof data.error === "string" ? data.error : OPTIMISTIC_CONFLICT_MESSAGE
@@ -2948,13 +2958,19 @@ export function BigBookPanel({
                 className="absolute z-50 w-44 rounded-md border border-[rgb(var(--border))] bg-[rgb(var(--surface))] p-1 text-[rgb(var(--text))] shadow-lg"
                 style={{ top: openActionMenu.top, left: openActionMenu.left }}
               >
-                <button
-                  className="block w-full rounded px-2 py-1 text-left text-sm hover:bg-[rgb(var(--surface-muted))]"
-                  role="menuitem"
-                  onClick={() => startEditEntry(targetRow)}
-                >
-                  Edit record
-                </button>
+                {isSettledObligation(targetRow) ? (
+                  <p className="px-2 py-1 text-xs text-muted" role="note">
+                    Reopen this record to edit it.
+                  </p>
+                ) : (
+                  <button
+                    className="block w-full rounded px-2 py-1 text-left text-sm hover:bg-[rgb(var(--surface-muted))]"
+                    role="menuitem"
+                    onClick={() => startEditEntry(targetRow)}
+                  >
+                    Edit record
+                  </button>
+                )}
                 <button
                   className="block w-full rounded px-2 py-1 text-left text-sm hover:bg-[rgb(var(--surface-muted))]"
                   role="menuitem"

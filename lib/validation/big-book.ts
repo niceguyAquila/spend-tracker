@@ -587,6 +587,11 @@ export const bigBookCreditsPickerQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50)
 });
 
+export const bigBookOpenObligationQuerySchema = z.object({
+  id: z.string().uuid(),
+  kind: z.enum(["credit", "future_credit", "debt"])
+});
+
 export const bigBookVendorActorOutstandingEntriesQuerySchema = z
   .object({
     actorId: z.string().uuid(),
