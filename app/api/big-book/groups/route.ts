@@ -28,6 +28,7 @@ type EntryPayload = {
   is_credit?: boolean;
   is_future_credit?: boolean;
   is_debt?: boolean;
+  transaction_type_id?: string | null;
 };
 
 function toEntryInsertRow(payload: EntryPayload, groupId: string, actorId: string) {

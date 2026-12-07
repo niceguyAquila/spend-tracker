@@ -214,6 +214,11 @@ export function BigBookVendorActorOutstandingTable({
       params.set("currency", row.currency);
       params.set("creditKind", creditKind);
       params.set("typeId", row.entry_type_id ?? "none");
+      if (isFutureKind && row.transaction_type_unassigned_only) {
+        params.set("transactionTypeId", "none");
+      } else if (isFutureKind && row.transaction_type_id) {
+        params.set("transactionTypeId", row.transaction_type_id);
+      }
       if (detailFilters?.dateFrom) params.set("dateFrom", detailFilters.dateFrom);
       if (detailFilters?.dateTo) params.set("dateTo", detailFilters.dateTo);
 
@@ -1347,7 +1352,6 @@ function OutstandingSummaryRows({
             <OutstandingNestedTable
               details={details}
               creditKind={creditKind}
-              transactionTypeName={isFutureKind ? transactionTypeName : null}
               selectedCreditIds={selectedCreditIds}
               onToggleCredit={onToggleCredit}
               onSetCreditsSelected={onSetCreditsSelected}
@@ -1363,7 +1367,6 @@ function OutstandingSummaryRows({
 function OutstandingNestedTable({
   details,
   creditKind,
-  transactionTypeName = null,
   selectedCreditIds,
   onToggleCredit,
   onSetCreditsSelected,
@@ -1371,7 +1374,6 @@ function OutstandingNestedTable({
 }: {
   details: DetailState | undefined;
   creditKind: OutstandingCreditKind;
-  transactionTypeName?: string | null;
   selectedCreditIds: Set<string>;
   onToggleCredit: (creditId: string) => void;
   onSetCreditsSelected: (creditIds: string[], selected: boolean) => void;
@@ -1403,7 +1405,6 @@ function OutstandingNestedTable({
       rows={details.rows}
       totalCount={details.totalCount}
       creditKind={creditKind}
-      transactionTypeName={transactionTypeName}
       selectedCreditIds={selectedCreditIds}
       onToggleCredit={onToggleCredit}
       onSetCreditsSelected={onSetCreditsSelected}
@@ -1416,7 +1417,6 @@ function OutstandingNestedTableLoaded({
   rows,
   totalCount,
   creditKind,
-  transactionTypeName = null,
   selectedCreditIds,
   onToggleCredit,
   onSetCreditsSelected,
@@ -1425,7 +1425,6 @@ function OutstandingNestedTableLoaded({
   rows: BigBookVendorActorOutstandingEntry[];
   totalCount: number;
   creditKind: OutstandingCreditKind;
-  transactionTypeName?: string | null;
   selectedCreditIds: Set<string>;
   onToggleCredit: (creditId: string) => void;
   onSetCreditsSelected: (creditIds: string[], selected: boolean) => void;
@@ -1523,9 +1522,11 @@ function OutstandingNestedTableLoaded({
                 {isFutureKind ? (
                   <td
                     className="px-3 py-1.5"
-                    {...(transactionTypeName ? {} : { "aria-label": "Transaction type not set" })}
+                    {...(entry.transaction_type_name?.trim()
+                      ? {}
+                      : { "aria-label": "Transaction type not set" })}
                   >
-                    {transactionTypeName}
+                    {entry.transaction_type_name?.trim() ?? ""}
                   </td>
                 ) : null}
                 <td className="px-3 py-1.5">

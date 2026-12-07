@@ -15,6 +15,8 @@ import type {
   BigBookLedgerRow,
   BigBookLedgerType,
   BigBookSettlementTargetRef,
+  BigBookTransactionType,
+  BigBookTypeTransactionTypeMap,
   BigBookTypeVendorTypeMap,
   BigBookVendor,
   BigBookVendorActorOutstandingDebtRow,
@@ -96,6 +98,8 @@ type Props = {
   initialPockets: BigBookActorPocket[];
   initialActors: BigBookActor[];
   initialTypeVendorTypeMaps?: BigBookTypeVendorTypeMap[];
+  initialTransactionTypes?: BigBookTransactionType[];
+  initialTypeTransactionTypeMaps?: BigBookTypeTransactionTypeMap[];
   initialLedgerRows: BigBookLedgerRow[];
   initialTotalCount: number;
   initialTotals: BigBookLedgerTotals;
@@ -317,6 +321,7 @@ function toEntryPayload(form: EntryFormState) {
     entry_date: form.entry_date,
     entry_direction: form.entry_direction,
     entry_type_id: form.entry_type_id,
+    transaction_type_id: form.transaction_type_id || null,
     vendor_type_id: form.vendor_type_id || null,
     vendor_id: form.vendor_id || null,
     pocket_id: form.pocket_id || null,
@@ -338,6 +343,7 @@ function entryFormFromEntry(entry: BigBookEntry): GroupEntryFormState {
     entry_date: entry.entry_date,
     entry_direction: entry.entry_direction,
     entry_type_id: entry.entry_type_id,
+    transaction_type_id: entry.transaction_type_id ?? "",
     vendor_type_id: entry.vendor_type_id ?? "",
     vendor_id: entry.vendor_id ?? "",
     pocket_id: entry.pocket_id ?? "",
@@ -393,6 +399,8 @@ export function BigBookPanel({
   initialPockets,
   initialActors,
   initialTypeVendorTypeMaps = [],
+  initialTransactionTypes = [],
+  initialTypeTransactionTypeMaps = [],
   initialLedgerRows,
   initialTotalCount,
   initialTotals,
@@ -484,6 +492,7 @@ export function BigBookPanel({
     entry_date: "",
     entry_direction: "spending",
     entry_type_id: "",
+    transaction_type_id: "",
     vendor_type_id: "",
     vendor_id: "",
     pocket_id: "",
@@ -1985,6 +1994,7 @@ export function BigBookPanel({
       entry_date: today,
       entry_direction: payingDebt ? "spending" : "profit",
       entry_type_id: row.entry_type_id,
+      transaction_type_id: "",
       vendor_type_id: row.vendor_type_id ?? "",
       vendor_id: row.vendor_id ?? "",
       pocket_id: "",
@@ -2028,6 +2038,7 @@ export function BigBookPanel({
           entry_date: row.entry_date,
           entry_direction: row.entry_direction,
           entry_type_id: row.entry_type_id,
+          transaction_type_id: row.transaction_type_id ?? null,
           vendor_type_id: row.vendor_type_id,
           vendor_id: row.vendor_id,
           pocket_id: row.pocket_id,
@@ -3245,6 +3256,8 @@ export function BigBookPanel({
               pockets={initialPockets}
               actors={initialActors}
               typeVendorTypeMaps={initialTypeVendorTypeMaps}
+              transactionTypes={initialTransactionTypes}
+              typeTransactionTypeMaps={initialTypeTransactionTypeMaps}
               currencies={currencies}
               showAttachments
               showGasFee
@@ -3342,6 +3355,8 @@ export function BigBookPanel({
                           pockets={initialPockets}
                           actors={initialActors}
                           typeVendorTypeMaps={initialTypeVendorTypeMaps}
+              transactionTypes={initialTransactionTypes}
+              typeTransactionTypeMaps={initialTypeTransactionTypeMaps}
                           currencies={currencies}
                           layout="nested"
                           showGasFee
@@ -3612,6 +3627,8 @@ export function BigBookPanel({
                         pockets={initialPockets}
                         actors={initialActors}
                         typeVendorTypeMaps={initialTypeVendorTypeMaps}
+              transactionTypes={initialTransactionTypes}
+              typeTransactionTypeMaps={initialTypeTransactionTypeMaps}
                         currencies={currencies}
                         layout="nested"
                       />
@@ -3647,6 +3664,8 @@ export function BigBookPanel({
             pockets={initialPockets}
             actors={initialActors}
             typeVendorTypeMaps={initialTypeVendorTypeMaps}
+              transactionTypes={initialTransactionTypes}
+              typeTransactionTypeMaps={initialTypeTransactionTypeMaps}
             currencies={currencies}
             settlesEntry={editSettlesEntry}
             fetchingConversionRate={fetchingConversionRate}
@@ -3920,6 +3939,8 @@ export function BigBookPanel({
               pockets={initialPockets}
               actors={initialActors}
               typeVendorTypeMaps={initialTypeVendorTypeMaps}
+              transactionTypes={initialTransactionTypes}
+              typeTransactionTypeMaps={initialTypeTransactionTypeMaps}
               currencies={currencies}
               showAttachments
               showGasFee

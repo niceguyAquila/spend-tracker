@@ -21,6 +21,7 @@ export type GroupEntryInput = {
   is_credit?: boolean;
   is_future_credit?: boolean;
   is_debt?: boolean;
+  transaction_type_id?: string | null;
 };
 
 /** Column values for one group member; credit/debt flags are made mutually consistent. */
@@ -43,7 +44,8 @@ export function normalizeGroupEntry(payload: GroupEntryInput) {
     responsible_actor_id: payload.responsible_actor_id,
     is_credit: isCredit,
     is_future_credit: isFutureCredit,
-    is_debt: isDebt
+    is_debt: isDebt,
+    transaction_type_id: payload.transaction_type_id ?? null
   };
 }
 

@@ -96,10 +96,11 @@ export async function POST(request: Request) {
     .from("business_ledger_type_transaction_type_maps")
     .select("id")
     .eq("entry_type_id", parsed.data.entry_type_id)
+    .eq("transaction_type_id", parsed.data.transaction_type_id)
     .maybeSingle();
   if (conflict) {
     return NextResponse.json(
-      { error: "This type already has a Transaction Type mapping. Edit or remove it first." },
+      { error: "This Type is already mapped to that Transaction Type." },
       { status: 409 }
     );
   }
@@ -143,19 +144,29 @@ export async function PATCH(request: Request) {
 
   const supabase = await createClient();
 
-  if (payload.entry_type_id) {
-    const { data: conflict } = await supabase
-      .from("business_ledger_type_transaction_type_maps")
-      .select("id")
-      .eq("entry_type_id", payload.entry_type_id)
-      .neq("id", id)
-      .maybeSingle();
-    if (conflict) {
-      return NextResponse.json(
-        { error: "This type already has a Transaction Type mapping." },
-        { status: 409 }
-      );
-    }
+  const { data: current } = await supabase
+    .from("business_ledger_type_transaction_type_maps")
+    .select("entry_type_id, transaction_type_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (!current) {
+    return NextResponse.json({ error: "Mapping was not found." }, { status: 404 });
+  }
+
+  const nextTypeId = payload.entry_type_id ?? current.entry_type_id;
+  const nextTransactionTypeId = payload.transaction_type_id ?? current.transaction_type_id;
+  const { data: conflict } = await supabase
+    .from("business_ledger_type_transaction_type_maps")
+    .select("id")
+    .eq("entry_type_id", nextTypeId)
+    .eq("transaction_type_id", nextTransactionTypeId)
+    .neq("id", id)
+    .maybeSingle();
+  if (conflict) {
+    return NextResponse.json(
+      { error: "This Type is already mapped to that Transaction Type." },
+      { status: 409 }
+    );
   }
 
   const { error } = await supabase

@@ -86,7 +86,7 @@ export function BigBookFutureCreditTransactionTypeSummary({ rows, selectedKey, o
       </div>
       {selectedKey === UNASSIGNED_TRANSACTION_TYPE_KEY ? (
         <p className="mt-2 text-xs text-muted">
-          Unassigned is every Type that does not have a Transaction Type yet.
+          Unassigned is every Future Credit that has no Transaction Type.
         </p>
       ) : null}
     </div>

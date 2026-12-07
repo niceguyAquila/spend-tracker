@@ -132,6 +132,8 @@ describe("getBigBookVendorActorOutstandingEntries", () => {
         entry_direction: "spending",
         entry_type_id: "33333333-3333-4333-8333-333333333333",
         type_name: "Float",
+        transaction_type_id: null,
+        transaction_type_name: null,
         vendor_name: "(No vendor)",
         explanation: "Open credit",
         amount: 8100,
@@ -173,5 +175,27 @@ describe("getBigBookVendorActorOutstandingEntries", () => {
     expect(callsRef.eq).toContainEqual(["is_future_credit", true]);
     expect(callsRef.eq).toContainEqual(["entry_type_id", TYPE_ID]);
     expect(callsRef.is).not.toContainEqual(["vendor_type_id", null]);
+    expect(callsRef.eq).not.toContainEqual(["transaction_type_id", TYPE_ID]);
+  });
+
+  it("limits Future Credit lines to one Transaction Type, or to none", async () => {
+    const { getBigBookVendorActorOutstandingEntries } = await import("@/lib/db/queries");
+    await getBigBookVendorActorOutstandingEntries({
+      typeId: TYPE_ID,
+      actorId: ACTOR_ID,
+      currency: "MYR",
+      futureOnly: true,
+      transactionTypeId: TYPE_ID
+    });
+    expect(callsRef.eq).toContainEqual(["transaction_type_id", TYPE_ID]);
+
+    await getBigBookVendorActorOutstandingEntries({
+      typeId: TYPE_ID,
+      actorId: ACTOR_ID,
+      currency: "MYR",
+      futureOnly: true,
+      transactionTypeId: "none"
+    });
+    expect(callsRef.is).toContainEqual(["transaction_type_id", null]);
   });
 });

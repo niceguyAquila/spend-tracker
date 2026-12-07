@@ -7,6 +7,8 @@ import type {
   BigBookActorPocket,
   BigBookLedgerType,
   BigBookSettlementTargetRef,
+  BigBookTransactionType,
+  BigBookTypeTransactionTypeMap,
   BigBookTypeVendorTypeMap,
   BigBookVendor,
   BigBookVendorType
@@ -27,6 +29,7 @@ export type EntryFormState = {
   entry_date: string;
   entry_direction: "spending" | "profit";
   entry_type_id: string;
+  transaction_type_id: string;
   vendor_type_id: string;
   vendor_id: string;
   pocket_id: string;
@@ -100,6 +103,7 @@ export function createEmptyEntryForm(options: {
     entry_date: options.today,
     entry_direction: "spending",
     entry_type_id: options.defaultTypeId,
+    transaction_type_id: "",
     vendor_type_id: mappedVendorTypeId,
     vendor_id: "",
     pocket_id: "",
@@ -135,6 +139,8 @@ type Props = {
   pockets: BigBookActorPocket[];
   actors: BigBookActor[];
   typeVendorTypeMaps?: BigBookTypeVendorTypeMap[];
+  transactionTypes?: BigBookTransactionType[];
+  typeTransactionTypeMaps?: BigBookTypeTransactionTypeMap[];
   currencies?: Array<"IDR" | "MYR" | "USDT" | "TRX">;
   showAttachments?: boolean;
   attachmentFiles?: File[];
@@ -163,6 +169,8 @@ export function BigBookEntryFields({
   pockets,
   actors,
   typeVendorTypeMaps = [],
+  transactionTypes = [],
+  typeTransactionTypeMaps = [],
   currencies = ["IDR", "MYR", "USDT", "TRX"],
   showAttachments = false,
   attachmentFiles = [],
@@ -223,6 +231,7 @@ export function BigBookEntryFields({
       is_debt: next === "debt",
       entry_direction:
         next === "debt" ? "spending" : next === "future_credit" ? "profit" : value.entry_direction,
+      transaction_type_id: next === "future_credit" ? value.transaction_type_id : "",
       settles: "",
       settlement_conversion_rate: "",
       settlement_note: "",
@@ -269,12 +278,22 @@ export function BigBookEntryFields({
     onChange({ ...value, ...partial });
   }
 
+  function transactionTypeAllowed(typeId: string, transactionTypeId: string) {
+    if (!transactionTypeId) return true;
+    return typeTransactionTypeMaps.some(
+      (row) => row.entry_type_id === typeId && row.transaction_type_id === transactionTypeId
+    );
+  }
+
   function applyTypeChange(nextTypeId: string) {
     const nextMappedVendorTypeId = mappedVendorTypeIdForType(nextTypeId, typeVendorTypeMaps);
     patch({
       entry_type_id: nextTypeId,
-        vendor_type_id: nextMappedVendorTypeId,
-      vendor_id: ""
+      vendor_type_id: nextMappedVendorTypeId,
+      vendor_id: "",
+      transaction_type_id: transactionTypeAllowed(nextTypeId, value.transaction_type_id)
+        ? value.transaction_type_id
+        : ""
     });
   }
 
@@ -593,6 +612,19 @@ export function BigBookEntryFields({
     </>
   );
 
+  const transactionTypesForEntry = sortByDisplayLabel(
+    transactionTypes.filter((transactionType) => {
+      const selected = transactionType.id === value.transaction_type_id;
+      const allowed = typeTransactionTypeMaps.some(
+        (row) =>
+          row.entry_type_id === value.entry_type_id && row.transaction_type_id === transactionType.id
+      );
+      if (!allowed && !selected) return false;
+      return transactionType.is_active || selected;
+    }),
+    (row) => row.name
+  );
+
   const classificationFields = (
     <>
       <label className="text-sm">
@@ -648,6 +680,7 @@ export function BigBookEntryFields({
   );
 
   const settlementTypeFields = (
+    <>
     <div
       className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${spanClass}`}
       role="radiogroup"
@@ -712,6 +745,31 @@ export function BigBookEntryFields({
         );
       })}
     </div>
+    {settlementKind === "future_credit" ? (
+      <label className={`mt-3 block text-sm ${spanClass}`}>
+        Transaction Type
+        <select
+          className="field mt-1"
+          value={value.transaction_type_id}
+          onChange={(event) => patch({ transaction_type_id: event.target.value })}
+          aria-label="Transaction Type"
+        >
+          <option value="">(none)</option>
+          {transactionTypesForEntry.map((transactionType) => (
+            <option key={transactionType.id} value={transactionType.id}>
+              {transactionType.name}
+              {!transactionType.is_active ? " (Inactive)" : ""}
+            </option>
+          ))}
+        </select>
+        <span className="mt-1 block text-xs text-muted">
+          {transactionTypesForEntry.length
+            ? "Pick the class for this Future Credit. The same Type can use a different Transaction Type on another Future Credit."
+            : "Map Transaction Types to this Type in Settings. You can still save without one."}
+        </span>
+      </label>
+    ) : null}
+    </>
   );
 
   const attributionFields = (

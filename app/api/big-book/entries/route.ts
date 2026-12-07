@@ -245,6 +245,7 @@ export async function POST(request: Request) {
     is_credit: isCredit,
     is_future_credit: isFutureCredit,
     is_debt: isDebt,
+    transaction_type_id: isFutureCredit ? payload.transaction_type_id ?? null : null,
     created_by: actorId,
     updated_by: actorId
   };
@@ -384,6 +385,7 @@ export async function PATCH(request: Request) {
       is_credit: isCredit,
       is_future_credit: isFutureCredit,
       is_debt: isDebt,
+      transaction_type_id: isFutureCredit ? payload.transaction_type_id ?? null : payload.transaction_type_id ?? null,
       updated_by: authCheck.user.id
     })
     .eq("id", id)

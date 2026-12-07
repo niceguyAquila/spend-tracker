@@ -122,7 +122,8 @@ const bigBookEntryBaseSchema = z.object({
   responsible_actor_id: z.string().uuid("Responsible actor is required"),
   is_credit: z.boolean().optional().default(false),
   is_future_credit: z.boolean().optional().default(false),
-  is_debt: z.boolean().optional().default(false)
+  is_debt: z.boolean().optional().default(false),
+  transaction_type_id: optionalUuidOrEmpty("Transaction Type must be a valid id")
 });
 
 const optionalGasFeeAmountSchema = z.preprocess((value) => {
@@ -622,6 +623,8 @@ export const bigBookVendorActorOutstandingEntriesQuerySchema = z
     currency: bigBookCurrencySchema,
     /** Ledger type id for Credit and Future Credit buckets (`none` = null type). */
     typeId: z.union([z.string().uuid(), z.literal("none")]).optional(),
+    /** Future Credit lines of one Transaction Type. `none` = lines with no class. */
+    transactionTypeId: z.union([z.string().uuid(), z.literal("none")]).optional(),
     dateFrom: optionalString,
     dateTo: optionalString,
     /** `future` = Future Credit only; default `credit` = actualized Credit only. */

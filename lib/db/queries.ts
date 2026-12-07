@@ -418,8 +418,9 @@ export type BigBookEntryFilters = {
 };
 
 const BIG_BOOK_ENTRY_SELECT = `
-  id, group_id, entry_date, entry_direction, entry_type_id, vendor_type_id, vendor_id, pocket_id, action_by_id, explanation, amount, currency_code, remark, responsible_actor_id, is_credit, is_future_credit, was_future_credit, is_debt, settlement_conversion_rate, settlement_note, settlement_request_id, credit_settled_at, credit_settled_by, credit_settlement_note, debt_settled_at, debt_settled_by, debt_settlement_note, created_by, updated_by, created_at, updated_at,
+  id, group_id, entry_date, entry_direction, entry_type_id, transaction_type_id, vendor_type_id, vendor_id, pocket_id, action_by_id, explanation, amount, currency_code, remark, responsible_actor_id, is_credit, is_future_credit, was_future_credit, is_debt, settlement_conversion_rate, settlement_note, settlement_request_id, credit_settled_at, credit_settled_by, credit_settlement_note, debt_settled_at, debt_settled_by, debt_settlement_note, created_by, updated_by, created_at, updated_at,
   business_ledger_types(id, code, name),
+  business_ledger_transaction_types(id, name),
   business_ledger_vendor_types(id, code, name),
   business_ledger_vendors(id, code, name),
   big_book_actor_pockets(id, code, name),
@@ -611,6 +612,7 @@ type RawBigBookEntryRow = {
   entry_date: string;
   entry_direction: string;
   entry_type_id: string;
+  transaction_type_id?: string | null;
   vendor_type_id: string | null;
   vendor_id: string | null;
   pocket_id: string | null;
@@ -638,6 +640,7 @@ type RawBigBookEntryRow = {
   created_at: string;
   updated_at: string;
   business_ledger_types: { id: string; code: string; name: string } | { id: string; code: string; name: string }[] | null;
+  business_ledger_transaction_types?: { id: string; name: string } | { id: string; name: string }[] | null;
   business_ledger_vendor_types: { id: string; code: string; name: string } | { id: string; code: string; name: string }[] | null;
   business_ledger_vendors: { id: string; code: string; name: string } | { id: string; code: string; name: string }[] | null;
   big_book_actor_pockets: { id: string; code: string; name: string } | { id: string; code: string; name: string }[] | null;
@@ -650,6 +653,9 @@ function mapBigBookEntryRow(row: RawBigBookEntryRow, actorMap: Map<string, strin
   const type = Array.isArray(row.business_ledger_types)
     ? row.business_ledger_types[0]
     : row.business_ledger_types;
+  const transactionType = Array.isArray(row.business_ledger_transaction_types)
+    ? row.business_ledger_transaction_types[0]
+    : row.business_ledger_transaction_types;
   const vendorType = Array.isArray(row.business_ledger_vendor_types)
     ? row.business_ledger_vendor_types[0]
     : row.business_ledger_vendor_types;
@@ -688,6 +694,8 @@ function mapBigBookEntryRow(row: RawBigBookEntryRow, actorMap: Map<string, strin
     responsible_actor_id: row.responsible_actor_id,
     is_credit: Boolean(row.is_credit),
     is_future_credit: Boolean(row.is_future_credit),
+    transaction_type_id: row.transaction_type_id ?? null,
+    transaction_type_name: transactionType?.name ?? null,
     was_future_credit: Boolean(row.was_future_credit),
     is_debt: Boolean(row.is_debt),
     settlement_conversion_rate:
@@ -1789,7 +1797,9 @@ function mapCreditOutstandingRow(
 ): BigBookVendorActorOutstandingRow {
   const openCount = Number(row.open_credit_count);
   return {
-    row_key: `type:${row.entry_type_id ?? "none"}:${row.actor_id}:${row.currency}`,
+    row_key: futureOnly
+      ? `type:${row.entry_type_id ?? "none"}:${row.transaction_type_id ?? "none"}:${row.actor_id}:${row.currency}`
+      : `type:${row.entry_type_id ?? "none"}:${row.actor_id}:${row.currency}`,
     vendor_id: null,
     vendor_name: "-",
     vendor_type_id: null,
@@ -1799,7 +1809,8 @@ function mapCreditOutstandingRow(
     ...(futureOnly
       ? {
           transaction_type_id: row.transaction_type_id ?? null,
-          transaction_type_name: row.transaction_type_name ?? null
+          transaction_type_name: row.transaction_type_name ?? null,
+          transaction_type_unassigned_only: !String(row.transaction_type_id ?? "").trim()
         }
       : {}),
     actor_id: row.actor_id,
@@ -1848,6 +1859,8 @@ export async function getBigBookVendorActorOutstandingEntries(params: {
   dateTo?: string;
   /** When true, only Future Credit. When false/omitted, only actualized Credit. */
   futureOnly?: boolean;
+  /** Limit Future Credit lines to one Transaction Type. `none` = no class set. */
+  transactionTypeId?: string | null;
 }): Promise<BigBookVendorActorOutstandingEntriesResult> {
   const supabase = await createClient();
   const limit = BIG_BOOK_VENDOR_ACTOR_OUTSTANDING_ENTRIES_LIMIT;
@@ -1857,9 +1870,10 @@ export async function getBigBookVendorActorOutstandingEntries(params: {
     .from("business_ledger_entries")
     .select(
       `
-      id, entry_date, entry_direction, entry_type_id, explanation, amount, currency_code, remark, is_future_credit, updated_at,
+      id, entry_date, entry_direction, entry_type_id, transaction_type_id, explanation, amount, currency_code, remark, is_future_credit, updated_at,
       vendor_id,
       business_ledger_types(name),
+      business_ledger_transaction_types(name),
       business_ledger_vendors(name)
     `,
       { count: "exact" }
@@ -1875,6 +1889,12 @@ export async function getBigBookVendorActorOutstandingEntries(params: {
       ? query.is("entry_type_id", null)
       : query.eq("entry_type_id", params.typeId);
 
+  if (futureOnly && params.transactionTypeId === "none") {
+    query = query.is("transaction_type_id", null);
+  } else if (futureOnly && params.transactionTypeId) {
+    query = query.eq("transaction_type_id", params.transactionTypeId);
+  }
+
   if (params.dateFrom) query = query.gte("entry_date", params.dateFrom);
   if (params.dateTo) query = query.lte("entry_date", params.dateTo);
 
@@ -1889,6 +1909,9 @@ export async function getBigBookVendorActorOutstandingEntries(params: {
     const type = Array.isArray(row.business_ledger_types)
       ? row.business_ledger_types[0]
       : row.business_ledger_types;
+    const transactionType = Array.isArray(row.business_ledger_transaction_types)
+      ? row.business_ledger_transaction_types[0]
+      : row.business_ledger_transaction_types;
     const vendor = Array.isArray(row.business_ledger_vendors)
       ? row.business_ledger_vendors[0]
       : row.business_ledger_vendors;
@@ -1898,6 +1921,8 @@ export async function getBigBookVendorActorOutstandingEntries(params: {
       entry_direction: row.entry_direction === "profit" ? "profit" : "spending",
       entry_type_id: row.entry_type_id ?? null,
       type_name: type?.name ?? "-",
+      transaction_type_id: row.transaction_type_id ?? null,
+      transaction_type_name: transactionType?.name ?? null,
       vendor_name: vendor?.name ?? "(No vendor)",
       explanation: row.explanation,
       amount: Math.abs(Number(row.amount)),

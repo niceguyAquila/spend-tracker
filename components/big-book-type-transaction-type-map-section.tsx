@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type {
   BigBookLedgerType,
@@ -66,14 +66,24 @@ export function BigBookTypeTransactionTypeMapSection({
     () => sortByDisplayLabel(transactionTypes.filter((row) => row.is_active), (row) => row.name),
     [transactionTypes]
   );
-  const mappedTypeIds = useMemo(
-    () => new Set(initialMaps.map((row) => row.entry_type_id)),
-    [initialMaps]
+  const usedTransactionTypeIds = useMemo(() => {
+    const used = new Set(
+      initialMaps
+        .filter((row) => row.entry_type_id === entryTypeId)
+        .map((row) => row.transaction_type_id)
+    );
+    return used;
+  }, [entryTypeId, initialMaps]);
+  const addTransactionTypes = useMemo(
+    () => activeTransactionTypes.filter((row) => !usedTransactionTypeIds.has(row.id)),
+    [activeTransactionTypes, usedTransactionTypeIds]
   );
-  const availableTypes = useMemo(
-    () => activeTypes.filter((row) => !mappedTypeIds.has(row.id)),
-    [activeTypes, mappedTypeIds]
-  );
+
+  useEffect(() => {
+    if (transactionTypeId && !addTransactionTypes.some((row) => row.id === transactionTypeId)) {
+      setTransactionTypeId("");
+    }
+  }, [addTransactionTypes, transactionTypeId]);
 
   function triggerRefresh() {
     startTransition(() => router.refresh());
@@ -176,9 +186,9 @@ export function BigBookTypeTransactionTypeMapSection({
       />
       <h2 className="text-lg font-semibold">Type → Transaction Type Mapping</h2>
       <p className="mt-1 text-sm text-muted">
-        Each Type maps to at most one Transaction Type. Many Types can share one, for example several
-        rent Types all classified as Rent. Ledger entries do not store this. Future Credit looks it up
-        from the Type. A Type with no mapping still saves, and Future Credit shows that class as blank.
+        A Type can allow several Transaction Types. Each Future Credit of that Type picks one, so
+        Office can be Rent on one Future Credit and Food on another. A Future Credit can still be
+        saved with no Transaction Type.
       </p>
       {message ? <p className="mt-2 text-sm text-[rgb(var(--success))]">{message}</p> : null}
       {error ? <p className="mt-2 text-sm text-[rgb(var(--danger))]">{error}</p> : null}
@@ -193,7 +203,7 @@ export function BigBookTypeTransactionTypeMapSection({
             aria-label="Type"
           >
             <option value="">Select type…</option>
-            {availableTypes.map((type) => (
+            {activeTypes.map((type) => (
               <option key={type.id} value={type.id}>
                 {type.name}
               </option>
@@ -209,7 +219,7 @@ export function BigBookTypeTransactionTypeMapSection({
             aria-label="Transaction Type"
           >
             <option value="">Select transaction type…</option>
-            {activeTransactionTypes.map((transactionType) => (
+            {addTransactionTypes.map((transactionType) => (
               <option key={transactionType.id} value={transactionType.id}>
                 {transactionType.name}
               </option>
@@ -253,11 +263,21 @@ export function BigBookTypeTransactionTypeMapSection({
                           onChange={(event) => setEditTransactionTypeId(event.target.value)}
                           aria-label={`Transaction Type for ${row.type_name ?? "type"}`}
                         >
-                          {activeTransactionTypes.map((transactionType) => (
-                            <option key={transactionType.id} value={transactionType.id}>
-                              {transactionType.name}
-                            </option>
-                          ))}
+                          {activeTransactionTypes
+                            .filter((transactionType) => {
+                              const taken = initialMaps.some(
+                                (map) =>
+                                  map.id !== row.id &&
+                                  map.entry_type_id === row.entry_type_id &&
+                                  map.transaction_type_id === transactionType.id
+                              );
+                              return !taken;
+                            })
+                            .map((transactionType) => (
+                              <option key={transactionType.id} value={transactionType.id}>
+                                {transactionType.name}
+                              </option>
+                            ))}
                         </select>
                       ) : (
                         row.transaction_type_name ??
@@ -327,7 +347,7 @@ export function BigBookTypeTransactionTypeMapSection({
         open={pendingAdd}
         onOpenChange={setPendingAdd}
         title="Add Type → Transaction Type mapping?"
-        description="Future Credit will classify this Type under the selected Transaction Type. The ledger entry itself is unchanged."
+        description="Future Credits of this Type can then choose this Transaction Type. Each Future Credit stores its own choice."
         confirmLabel="Add Mapping"
         confirming={submitting}
         closeOnBackdrop={false}
@@ -339,7 +359,7 @@ export function BigBookTypeTransactionTypeMapSection({
           if (!open && !deleting) setPendingDelete(null);
         }}
         title="Remove mapping?"
-        description="Future Credit for this Type will show a blank Transaction Type until you map it again."
+        description="New Future Credits of this Type will no longer offer this Transaction Type. Saved Future Credits keep the choice until you edit them."
         confirmLabel="Remove"
         confirming={deleting}
         variant="danger"

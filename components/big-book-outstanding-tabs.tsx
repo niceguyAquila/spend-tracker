@@ -15,6 +15,7 @@ import type { OutstandingDetailFilters } from "@/components/big-book-vendor-acto
 import {
   ALL_TRANSACTION_TYPES_KEY,
   filterFutureCreditRowsByTransactionType,
+  mergeFutureCreditRowsByType,
   summarizeFutureCreditsByTransactionType
 } from "@/lib/big-book/future-credit-transaction-type";
 
@@ -52,10 +53,12 @@ export function BigBookOutstandingTabs({
     () => summarizeFutureCreditsByTransactionType(vendorActorOutstandingFuture),
     [vendorActorOutstandingFuture]
   );
-  const filteredFutureRows = useMemo(
-    () => filterFutureCreditRowsByTransactionType(vendorActorOutstandingFuture, transactionTypeKey),
-    [vendorActorOutstandingFuture, transactionTypeKey]
-  );
+  const filteredFutureRows = useMemo(() => {
+    if (transactionTypeKey === ALL_TRANSACTION_TYPES_KEY) {
+      return mergeFutureCreditRowsByType(vendorActorOutstandingFuture);
+    }
+    return filterFutureCreditRowsByTransactionType(vendorActorOutstandingFuture, transactionTypeKey);
+  }, [vendorActorOutstandingFuture, transactionTypeKey]);
 
   useEffect(() => {
     if (transactionTypeKey === ALL_TRANSACTION_TYPES_KEY) return;
@@ -98,8 +101,10 @@ export function BigBookOutstandingTabs({
           <h3 className="text-base font-semibold">Outstanding Future Credit</h3>
           <p className="mt-1 text-sm text-muted">
             Obligations expected later, grouped by Type + Actor + Currency — excluded from cash
-            totals until Actualize. A summary groups those rows by Transaction Type. A Type with
-            no mapping shows a blank Transaction Type and rolls into Unassigned.
+            totals until Actualize. Each Future Credit picks a Transaction Type allowed for its
+            Type, so Office can be Rent on one row and Food on another. The summary totals those
+            classes. A Future Credit with no Transaction Type shows a blank cell and rolls into
+            Unassigned.
             Settlements (inflow) are allowed without actualizing first. One settlement per credit
             lets you choose which Future Credit lines to settle and leave the rest open.
           </p>

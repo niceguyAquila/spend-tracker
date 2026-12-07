@@ -180,9 +180,8 @@ export function BigBookTransactionTypesSection({ initialTransactionTypes }: Prop
       <BlockingOverlay active={busy} label="Processing transaction types..." />
       <h2 className="text-lg font-semibold">Transaction Type Management</h2>
       <p className="mt-1 text-sm text-muted">
-        Transaction Types classify ledger Types, for example Rent or any other class you add. They are
-        not chosen on a ledger entry. Map each Type on the Type → Transaction Type tab. Future Credit
-        uses that map to group classes.
+        Transaction Types classify Future Credits, for example Rent or Food. A Type can allow several
+        of them. Each Future Credit picks one of the Transaction Types mapped to its Type.
       </p>
       {message ? <p className="mt-2 text-sm text-[rgb(var(--success))]">{message}</p> : null}
       {error ? <p className="mt-2 text-sm text-[rgb(var(--danger))]">{error}</p> : null}
@@ -311,7 +310,7 @@ export function BigBookTransactionTypesSection({ initialTransactionTypes }: Prop
         open={pendingAdd}
         onOpenChange={setPendingAdd}
         title="Add new transaction type?"
-        description="You can then map ledger Types to this Transaction Type. Future Credit will use that map."
+        description="You can then allow this Transaction Type on ledger Types. Each Future Credit picks one."
         confirmLabel="Add Transaction Type"
         confirming={submitting}
         closeOnBackdrop={false}

@@ -62,7 +62,9 @@ describe("big book type-transaction-type-maps route", () => {
         }
         if (table === "business_ledger_type_transaction_type_maps") {
           return {
-            select: vi.fn(() => ({ eq: vi.fn(() => ({ maybeSingle: noConflict })) })),
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({ eq: vi.fn(() => ({ maybeSingle: noConflict })) }))
+            })),
             insert: insertMock
           };
         }
@@ -91,7 +93,7 @@ describe("big book type-transaction-type-maps route", () => {
     });
   });
 
-  it("rejects a second mapping for the same type", async () => {
+  it("rejects the same Type and Transaction Type pair twice", async () => {
     const typeExists = vi.fn().mockResolvedValue({ data: { id: TYPE_ID }, error: null });
     const transactionTypeExists = vi
       .fn()
@@ -110,7 +112,9 @@ describe("big book type-transaction-type-maps route", () => {
         }
         if (table === "business_ledger_type_transaction_type_maps") {
           return {
-            select: vi.fn(() => ({ eq: vi.fn(() => ({ maybeSingle: conflict })) })),
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({ eq: vi.fn(() => ({ maybeSingle: conflict })) }))
+            })),
             insert: insertMock
           };
         }
@@ -132,7 +136,7 @@ describe("big book type-transaction-type-maps route", () => {
     const data = await response.json();
 
     expect(response.status).toBe(409);
-    expect(data.error).toContain("already has a Transaction Type mapping");
+    expect(data.error).toContain("already mapped to that Transaction Type");
     expect(insertMock).not.toHaveBeenCalled();
   });
 });
