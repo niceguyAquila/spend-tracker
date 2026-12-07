@@ -34,12 +34,7 @@ import {
 
 const CURRENCY_ORDER = ["IDR", "MYR", "USDT", "TRX"] as const;
 
-type SortKey =
-  | "type_name"
-  | "transaction_type_name"
-  | "actor_display_name"
-  | "currency"
-  | "outstanding";
+type SortKey = "type_name" | "actor_display_name" | "currency" | "outstanding";
 
 function primaryGroupLabel(row: BigBookVendorActorOutstandingRow) {
   return row.type_name;
@@ -138,7 +133,7 @@ export function BigBookVendorActorOutstandingTable({
   emptyMessage
 }: Props) {
   const isFutureKind = creditKind === "future";
-  const columnCount = isFutureKind ? 9 : 8;
+  const columnCount = 8;
   const primarySortKey: SortKey = "type_name";
   const [sortKey, setSortKey] = useState<SortKey>("currency");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -913,17 +908,6 @@ export function BigBookVendorActorOutstandingTable({
                   {sortLabel(isFutureKind ? "Type" : "Vendor (Owes)", primarySortKey)}
                 </button>
               </th>
-              {isFutureKind ? (
-                <th className="px-3 py-2">
-                  <button
-                    type="button"
-                    className="font-semibold"
-                    onClick={() => toggleSort("transaction_type_name")}
-                  >
-                    {sortLabel("Transaction Type", "transaction_type_name")}
-                  </button>
-                </th>
-              ) : null}
               <th className="px-3 py-2">
                 <button
                   type="button"
@@ -1003,7 +987,7 @@ export function BigBookVendorActorOutstandingTable({
                 <tr key={subtotal.currency}>
                   <td className="px-3 py-2" aria-hidden="true" />
                   <td className="px-3 py-2" aria-hidden="true" />
-                  <td className="px-3 py-2 font-medium" colSpan={isFutureKind ? 3 : 2}>
+                  <td className="px-3 py-2 font-medium" colSpan={2}>
                     Subtotal
                   </td>
                   <td className="px-3 py-2 font-medium">{subtotal.currency}</td>
@@ -1244,8 +1228,7 @@ function OutstandingSummaryRows({
   const isFutureKind = creditKind === "future";
   const actionsBusy = settleLoading || invoiceLoading || actualizeLoading;
   const rowLabel = primaryGroupLabel(row);
-  const columnCount = isFutureKind ? 9 : 8;
-  const transactionTypeName = row.transaction_type_name?.trim() ?? "";
+  const columnCount = 8;
 
   useEffect(() => {
     if (checkboxRef.current) {
@@ -1289,14 +1272,6 @@ function OutstandingSummaryRows({
           </button>
         </td>
         <td className="px-3 py-2">{primaryGroupLabel(row)}</td>
-        {isFutureKind ? (
-          <td
-            className="px-3 py-2"
-            {...(transactionTypeName ? {} : { "aria-label": "Transaction type not set" })}
-          >
-            {transactionTypeName}
-          </td>
-        ) : null}
         <td className="px-3 py-2">{row.actor_display_name}</td>
         <td className="px-3 py-2">{row.currency}</td>
         <td className={`px-3 py-2 font-medium ${getAmountColorClass(row.outstanding)}`}>

@@ -99,15 +99,6 @@ export function BigBookOutstandingTabs({
       {outstandingTab === "future-credit" ? (
         <div className="mt-4">
           <h3 className="text-base font-semibold">Outstanding Future Credit</h3>
-          <p className="mt-1 text-sm text-muted">
-            Obligations expected later, grouped by Type + Actor + Currency — excluded from cash
-            totals until Actualize. Each Future Credit picks a Transaction Type allowed for its
-            Type, so Office can be Rent on one row and Food on another. The summary totals those
-            classes. A Future Credit with no Transaction Type shows a blank cell and rolls into
-            Unassigned.
-            Settlements (inflow) are allowed without actualizing first. One settlement per credit
-            lets you choose which Future Credit lines to settle and leave the rest open.
-          </p>
           <BigBookFutureCreditTransactionTypeSummary
             rows={vendorActorOutstandingFuture}
             selectedKey={transactionTypeKey}

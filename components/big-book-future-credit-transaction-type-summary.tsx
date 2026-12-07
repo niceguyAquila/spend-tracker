@@ -4,7 +4,6 @@ import type { BigBookVendorActorOutstandingRow } from "@/lib/types";
 import { formatAmount, getAmountColorClass } from "@/lib/display-format";
 import {
   ALL_TRANSACTION_TYPES_KEY,
-  UNASSIGNED_TRANSACTION_TYPE_KEY,
   summarizeFutureCreditsByTransactionType
 } from "@/lib/big-book/future-credit-transaction-type";
 
@@ -26,10 +25,6 @@ export function BigBookFutureCreditTransactionTypeSummary({ rows, selectedKey, o
   return (
     <div className="mt-4">
       <h4 className="text-sm font-semibold">By Transaction Type</h4>
-      <p className="mt-1 text-sm text-muted">
-        Totals for each class, across Types and actors. Currencies stay separate. Choose a class to
-        narrow the Type rows below. Settle, invoice, and Actualize stay on those Type rows.
-      </p>
       {selectedKey !== ALL_TRANSACTION_TYPES_KEY ? (
         <button
           type="button"
@@ -84,11 +79,6 @@ export function BigBookFutureCreditTransactionTypeSummary({ rows, selectedKey, o
           </tbody>
         </table>
       </div>
-      {selectedKey === UNASSIGNED_TRANSACTION_TYPE_KEY ? (
-        <p className="mt-2 text-xs text-muted">
-          Unassigned is every Future Credit that has no Transaction Type.
-        </p>
-      ) : null}
     </div>
   );
 }
