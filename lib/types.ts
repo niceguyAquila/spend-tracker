@@ -11,6 +11,17 @@ export type BigBookLedgerType = {
   updated_at: string;
 };
 
+/** Classification of a ledger Type. Not stored on ledger entries. */
+export type BigBookTransactionType = {
+  id: string;
+  code: string;
+  name: string;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+};
+
 /** Invoice PIC + PDF styling preset for a ledger type (group). */
 export type BigBookLedgerTypeInvoiceProfile = {
   type_id: string;
@@ -35,6 +46,19 @@ export type BigBookVendorType = {
   sort_order: number;
   created_at: string;
   updated_at: string;
+};
+
+/** Allowed Transaction Types for a Type. One Type may allow many. */
+export type BigBookTypeTransactionTypeMap = {
+  id: string;
+  entry_type_id: string;
+  transaction_type_id: string;
+  created_at: string;
+  updated_at: string;
+  type_name?: string;
+  type_code?: string;
+  transaction_type_name?: string;
+  transaction_type_code?: string;
 };
 
 /** 1:1 Type → Vendor Type mapping used to auto-fill Vendor Type on ledger create/edit. */
@@ -209,6 +233,9 @@ export type BigBookEntry = {
   is_credit: boolean;
   /** True when credit is not yet actualized (excluded from cash totals). Implies is_credit. */
   is_future_credit: boolean;
+  /** Chosen from the Transaction Types mapped to this entry's Type. */
+  transaction_type_id?: string | null;
+  transaction_type_name?: string | null;
   /** True once the row has been Future Credit, including after Actualize. */
   was_future_credit?: boolean;
   is_debt: boolean;
@@ -333,6 +360,14 @@ export type BigBookVendorActorOutstandingRow = {
    */
   entry_type_id: string | null;
   type_name: string;
+  /**
+   * Transaction Type chosen on the Future Credits in this row.
+   * Null when the bucket mixes several classes or none is set.
+   */
+  transaction_type_id?: string | null;
+  transaction_type_name?: string | null;
+  /** Detail lines should be only Future Credits with no Transaction Type. */
+  transaction_type_unassigned_only?: boolean;
   actor_id: string;
   actor_code: "A" | "B";
   actor_display_name: string;
@@ -373,6 +408,8 @@ export type BigBookVendorActorOutstandingEntry = {
   entry_direction: "spending" | "profit";
   entry_type_id: string | null;
   type_name: string;
+  transaction_type_id?: string | null;
+  transaction_type_name?: string | null;
   /** Populated for actualized Credit detail rows (vendor type buckets). */
   vendor_name?: string;
   explanation: string;

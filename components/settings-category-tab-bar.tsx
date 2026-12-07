@@ -38,6 +38,15 @@ function TabIcon({ name }: { name: SettingsTabIconName }) {
           <path d="M4 17h14" />
         </svg>
       );
+    case "transaction-types":
+      return (
+        <svg {...common}>
+          <path d="M4 6h16" />
+          <path d="M4 12h16" />
+          <path d="M4 18h16" />
+          <path d="M8 6v12" />
+        </svg>
+      );
     case "vendor-types":
       return (
         <svg {...common}>
@@ -92,6 +101,15 @@ function TabIcon({ name }: { name: SettingsTabIconName }) {
           <path d="M8 18h8" />
           <path d="M6 6v12" />
           <path d="M18 6v12" />
+        </svg>
+      );
+    case "type-transaction-map":
+      return (
+        <svg {...common}>
+          <path d="M7 7h10" />
+          <path d="M7 17h10" />
+          <path d="M12 7v10" />
+          <path d="M9 12h6" />
         </svg>
       );
     case "invoice-presets":

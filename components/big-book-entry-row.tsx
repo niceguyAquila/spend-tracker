@@ -149,6 +149,9 @@ function BigBookEntryRowInner({
                 {CREDIT_STATUS_LABELS[entry.credit_status ?? "open"]}
               </span>
             )}
+            {entry.is_future_credit && entry.transaction_type_name ? (
+              <p className="text-xs text-muted">{entry.transaction_type_name}</p>
+            ) : null}
             {entry.credit_settled_at ? (
               <p className="text-xs text-muted">
                 Closed {formatDateDisplay(entry.credit_settled_at.slice(0, 10))}

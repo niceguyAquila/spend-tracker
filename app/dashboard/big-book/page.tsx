@@ -6,6 +6,8 @@ import {
   getBigBookActorPockets,
   getBigBookLedgerRowsPaged,
   getBigBookLedgerTypes,
+  getBigBookTransactionTypes,
+  getBigBookTypeTransactionTypeMaps,
   getBigBookTypeVendorTypeMaps,
   getBigBookVendorActorOutstanding,
   getBigBookVendorActorFutureOutstanding,
@@ -72,7 +74,7 @@ export default async function BigBookPage({ searchParams }: BigBookPageProps) {
       })
     );
 
-    const [types, vendorTypes, vendors, actionBy, pockets, actors, typeVendorTypeMaps, entriesPage] =
+    const [types, vendorTypes, vendors, actionBy, pockets, actors, typeVendorTypeMaps, transactionTypes, typeTransactionTypeMaps, entriesPage] =
       await Promise.all([
         perfTimed("getBigBookLedgerTypes", () => getBigBookLedgerTypes({ includeInactive: true })),
         perfTimed("getBigBookVendorTypes", () => getBigBookVendorTypes({ includeInactive: true })),
@@ -81,6 +83,8 @@ export default async function BigBookPage({ searchParams }: BigBookPageProps) {
         perfTimed("getBigBookActorPockets", () => getBigBookActorPockets({ includeInactive: true })),
         perfTimed("getBigBookActors", () => getBigBookActors()),
         perfTimed("getBigBookTypeVendorTypeMaps", () => getBigBookTypeVendorTypeMaps()),
+        perfTimed("getBigBookTransactionTypes", () => getBigBookTransactionTypes({ includeInactive: true })),
+        perfTimed("getBigBookTypeTransactionTypeMaps", () => getBigBookTypeTransactionTypeMaps()),
         perfTimed("getBigBookLedgerRowsPaged", () =>
           getBigBookLedgerRowsPaged({
             page: 0,
@@ -104,6 +108,8 @@ export default async function BigBookPage({ searchParams }: BigBookPageProps) {
           initialPockets={pockets}
           initialActors={actors}
           initialTypeVendorTypeMaps={typeVendorTypeMaps}
+          initialTransactionTypes={transactionTypes}
+          initialTypeTransactionTypeMaps={typeTransactionTypeMaps}
           initialLedgerRows={entriesPage.rows}
           initialTotalCount={entriesPage.totalCount}
           initialTotals={entriesPage.totals}

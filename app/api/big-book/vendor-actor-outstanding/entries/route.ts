@@ -14,6 +14,7 @@ export async function GET(request: Request) {
     actorId: searchParams.get("actorId") ?? "",
     currency: searchParams.get("currency") ?? "",
     typeId: searchParams.get("typeId") ?? undefined,
+    transactionTypeId: searchParams.get("transactionTypeId") ?? undefined,
     dateFrom: searchParams.get("dateFrom") ?? "",
     dateTo: searchParams.get("dateTo") ?? "",
     creditKind: searchParams.get("creditKind") ?? undefined
@@ -33,7 +34,8 @@ export async function GET(request: Request) {
       currency: parsed.data.currency,
       dateFrom: parsed.data.dateFrom,
       dateTo: parsed.data.dateTo,
-      futureOnly
+      futureOnly,
+      transactionTypeId: futureOnly ? parsed.data.transactionTypeId : undefined
     });
     return NextResponse.json(result);
   } catch (error) {
