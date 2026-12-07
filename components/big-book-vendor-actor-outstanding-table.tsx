@@ -36,6 +36,7 @@ const CURRENCY_ORDER = ["IDR", "MYR", "USDT", "TRX"] as const;
 
 type SortKey =
   | "type_name"
+  | "transaction_type_name"
   | "actor_display_name"
   | "currency"
   | "outstanding";
@@ -57,6 +58,7 @@ type Props = {
   onSettled?: () => void;
   /** Default `credit`. Use `future` for Future Credit outstanding (settle + actualize). */
   creditKind?: OutstandingCreditKind;
+  emptyMessage?: string;
 };
 
 type PendingActualize = {
@@ -91,8 +93,8 @@ function compareRows(
     const bIdx = CURRENCY_ORDER.indexOf(b.currency);
     if (aIdx !== bIdx) return (aIdx - bIdx) * dir;
   } else {
-    const left = a[sortKey] ?? "";
-    const right = b[sortKey] ?? "";
+    const left = String(a[sortKey] ?? "");
+    const right = String(b[sortKey] ?? "");
     if (left !== right) return left.localeCompare(right) * dir;
   }
 
@@ -132,10 +134,11 @@ export function BigBookVendorActorOutstandingTable({
   rows,
   detailFilters,
   onSettled,
-  creditKind = "credit"
+  creditKind = "credit",
+  emptyMessage
 }: Props) {
   const isFutureKind = creditKind === "future";
-  const columnCount = 8;
+  const columnCount = isFutureKind ? 9 : 8;
   const primarySortKey: SortKey = "type_name";
   const [sortKey, setSortKey] = useState<SortKey>("currency");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -905,6 +908,17 @@ export function BigBookVendorActorOutstandingTable({
                   {sortLabel(isFutureKind ? "Type" : "Vendor (Owes)", primarySortKey)}
                 </button>
               </th>
+              {isFutureKind ? (
+                <th className="px-3 py-2">
+                  <button
+                    type="button"
+                    className="font-semibold"
+                    onClick={() => toggleSort("transaction_type_name")}
+                  >
+                    {sortLabel("Transaction Type", "transaction_type_name")}
+                  </button>
+                </th>
+              ) : null}
               <th className="px-3 py-2">
                 <button
                   type="button"
@@ -972,7 +986,8 @@ export function BigBookVendorActorOutstandingTable({
               <TableEmptyState
                 colSpan={columnCount}
                 message={
-                  isFutureKind ? "No open Future Credits right now." : "No open credits right now."
+                  emptyMessage ??
+                  (isFutureKind ? "No open Future Credits right now." : "No open credits right now.")
                 }
               />
             ) : null}
@@ -983,7 +998,7 @@ export function BigBookVendorActorOutstandingTable({
                 <tr key={subtotal.currency}>
                   <td className="px-3 py-2" aria-hidden="true" />
                   <td className="px-3 py-2" aria-hidden="true" />
-                  <td className="px-3 py-2 font-medium" colSpan={2}>
+                  <td className="px-3 py-2 font-medium" colSpan={isFutureKind ? 3 : 2}>
                     Subtotal
                   </td>
                   <td className="px-3 py-2 font-medium">{subtotal.currency}</td>
@@ -1224,7 +1239,8 @@ function OutstandingSummaryRows({
   const isFutureKind = creditKind === "future";
   const actionsBusy = settleLoading || invoiceLoading || actualizeLoading;
   const rowLabel = primaryGroupLabel(row);
-  const columnCount = 8;
+  const columnCount = isFutureKind ? 9 : 8;
+  const transactionTypeName = row.transaction_type_name?.trim() ?? "";
 
   useEffect(() => {
     if (checkboxRef.current) {
@@ -1268,6 +1284,14 @@ function OutstandingSummaryRows({
           </button>
         </td>
         <td className="px-3 py-2">{primaryGroupLabel(row)}</td>
+        {isFutureKind ? (
+          <td
+            className="px-3 py-2"
+            {...(transactionTypeName ? {} : { "aria-label": "Transaction type not set" })}
+          >
+            {transactionTypeName}
+          </td>
+        ) : null}
         <td className="px-3 py-2">{row.actor_display_name}</td>
         <td className="px-3 py-2">{row.currency}</td>
         <td className={`px-3 py-2 font-medium ${getAmountColorClass(row.outstanding)}`}>
@@ -1323,6 +1347,7 @@ function OutstandingSummaryRows({
             <OutstandingNestedTable
               details={details}
               creditKind={creditKind}
+              transactionTypeName={isFutureKind ? transactionTypeName : null}
               selectedCreditIds={selectedCreditIds}
               onToggleCredit={onToggleCredit}
               onSetCreditsSelected={onSetCreditsSelected}
@@ -1338,6 +1363,7 @@ function OutstandingSummaryRows({
 function OutstandingNestedTable({
   details,
   creditKind,
+  transactionTypeName = null,
   selectedCreditIds,
   onToggleCredit,
   onSetCreditsSelected,
@@ -1345,6 +1371,7 @@ function OutstandingNestedTable({
 }: {
   details: DetailState | undefined;
   creditKind: OutstandingCreditKind;
+  transactionTypeName?: string | null;
   selectedCreditIds: Set<string>;
   onToggleCredit: (creditId: string) => void;
   onSetCreditsSelected: (creditIds: string[], selected: boolean) => void;
@@ -1376,6 +1403,7 @@ function OutstandingNestedTable({
       rows={details.rows}
       totalCount={details.totalCount}
       creditKind={creditKind}
+      transactionTypeName={transactionTypeName}
       selectedCreditIds={selectedCreditIds}
       onToggleCredit={onToggleCredit}
       onSetCreditsSelected={onSetCreditsSelected}
@@ -1388,6 +1416,7 @@ function OutstandingNestedTableLoaded({
   rows,
   totalCount,
   creditKind,
+  transactionTypeName = null,
   selectedCreditIds,
   onToggleCredit,
   onSetCreditsSelected,
@@ -1396,6 +1425,7 @@ function OutstandingNestedTableLoaded({
   rows: BigBookVendorActorOutstandingEntry[];
   totalCount: number;
   creditKind: OutstandingCreditKind;
+  transactionTypeName?: string | null;
   selectedCreditIds: Set<string>;
   onToggleCredit: (creditId: string) => void;
   onSetCreditsSelected: (creditIds: string[], selected: boolean) => void;
@@ -1449,6 +1479,7 @@ function OutstandingNestedTableLoaded({
             <th className="px-3 py-1.5 font-medium">In/Out</th>
             {!isFutureKind ? <th className="px-3 py-1.5 font-medium">Vendor</th> : null}
             <th className="px-3 py-1.5 font-medium">Type</th>
+            {isFutureKind ? <th className="px-3 py-1.5 font-medium">Transaction Type</th> : null}
             <th className="px-3 py-1.5 font-medium">Explanation</th>
             <th className="px-3 py-1.5 font-medium">Amount</th>
             <th className="px-3 py-1.5 font-medium">Remark</th>
@@ -1489,6 +1520,14 @@ function OutstandingNestedTableLoaded({
                   <td className="px-3 py-1.5">{entry.vendor_name ?? "(No vendor)"}</td>
                 ) : null}
                 <td className="px-3 py-1.5">{entry.type_name}</td>
+                {isFutureKind ? (
+                  <td
+                    className="px-3 py-1.5"
+                    {...(transactionTypeName ? {} : { "aria-label": "Transaction type not set" })}
+                  >
+                    {transactionTypeName}
+                  </td>
+                ) : null}
                 <td className="px-3 py-1.5">
                   <div className="space-y-1">
                     <div>{entry.explanation}</div>

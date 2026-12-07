@@ -6,6 +6,7 @@ export type SettingsCategoryTab<T extends string = string> = {
 
 export type SettingsTabIconName =
   | "types"
+  | "transaction-types"
   | "vendor-types"
   | "vendors"
   | "action-by"
@@ -13,6 +14,7 @@ export type SettingsTabIconName =
   | "wallets"
   | "actors"
   | "type-vendor-map"
+  | "type-transaction-map"
   | "invoice-presets"
   | "history"
   | "danger-zone";

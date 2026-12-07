@@ -35,6 +35,8 @@ import {
   BigBookLedgerRow,
   BigBookLedgerType,
   BigBookLedgerTypeInvoiceProfile,
+  BigBookTransactionType,
+  BigBookTypeTransactionTypeMap,
   BigBookSettlementRef,
   BigBookSettlementTargetRef,
   BigBookActionBy,
@@ -102,6 +104,65 @@ export async function getBigBookLedgerTypeByCode(
   };
 }
 
+
+export async function getBigBookTransactionTypes(options?: {
+  includeInactive?: boolean;
+}): Promise<BigBookTransactionType[]> {
+  const supabase = await createClient();
+  let query = supabase
+    .from("business_ledger_transaction_types")
+    .select("id, code, name, is_active, sort_order, created_at, updated_at")
+    .order("sort_order", { ascending: true })
+    .order("name", { ascending: true });
+
+  if (!options?.includeInactive) {
+    query = query.eq("is_active", true);
+  }
+
+  const { data, error } = await query;
+  if (error) throw error;
+
+  return (data ?? []).map((row) => ({
+    ...row,
+    sort_order: Number(row.sort_order)
+  }));
+}
+
+export async function getBigBookTypeTransactionTypeMaps(): Promise<BigBookTypeTransactionTypeMap[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("business_ledger_type_transaction_type_maps")
+    .select(
+      `
+      id, entry_type_id, transaction_type_id, created_at, updated_at,
+      business_ledger_types(code, name),
+      business_ledger_transaction_types(code, name)
+    `
+    )
+    .order("created_at", { ascending: true });
+
+  if (error) throw error;
+
+  return (data ?? []).map((row) => {
+    const type = Array.isArray(row.business_ledger_types)
+      ? row.business_ledger_types[0]
+      : row.business_ledger_types;
+    const transactionType = Array.isArray(row.business_ledger_transaction_types)
+      ? row.business_ledger_transaction_types[0]
+      : row.business_ledger_transaction_types;
+    return {
+      id: row.id,
+      entry_type_id: row.entry_type_id,
+      transaction_type_id: row.transaction_type_id,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+      type_code: type?.code,
+      type_name: type?.name,
+      transaction_type_code: transactionType?.code,
+      transaction_type_name: transactionType?.name
+    };
+  });
+}
 
 export async function getBigBookVendorTypes(options?: {
   includeInactive?: boolean;
@@ -1710,6 +1771,8 @@ function outstandingRpcArgs(filters?: OutstandingFilters) {
 type CreditOutstandingRpcRow = {
   entry_type_id: string | null;
   type_name: string;
+  transaction_type_id?: string | null;
+  transaction_type_name?: string | null;
   actor_id: string;
   actor_code: "A" | "B";
   actor_display_name: string;
@@ -1733,6 +1796,12 @@ function mapCreditOutstandingRow(
     vendor_type_name: "-",
     entry_type_id: row.entry_type_id,
     type_name: row.type_name,
+    ...(futureOnly
+      ? {
+          transaction_type_id: row.transaction_type_id ?? null,
+          transaction_type_name: row.transaction_type_name ?? null
+        }
+      : {}),
     actor_id: row.actor_id,
     actor_code: row.actor_code,
     actor_display_name: row.actor_display_name,

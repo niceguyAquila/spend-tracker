@@ -1,16 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type {
   BigBookVendorActorOutstandingDebtRow,
   BigBookVendorActorOutstandingRow
 } from "@/lib/types";
 import { BigBookVendorActorOutstandingTable } from "@/components/big-book-vendor-actor-outstanding-table";
 import { BigBookVendorActorOutstandingFutureTable } from "@/components/big-book-vendor-actor-outstanding-future-table";
+import { BigBookFutureCreditTransactionTypeSummary } from "@/components/big-book-future-credit-transaction-type-summary";
 import { BigBookVendorActorOutstandingDebtTable } from "@/components/big-book-vendor-actor-outstanding-debt-table";
 import { SettingsCategoryTabBar } from "@/components/settings-category-tab-bar";
 import type { SettingsCategoryTab } from "@/lib/ui/settings-tabs";
 import type { OutstandingDetailFilters } from "@/components/big-book-vendor-actor-outstanding-table";
+import {
+  ALL_TRANSACTION_TYPES_KEY,
+  filterFutureCreditRowsByTransactionType,
+  summarizeFutureCreditsByTransactionType
+} from "@/lib/big-book/future-credit-transaction-type";
 
 type OutstandingTabId = "credit" | "future-credit" | "debt";
 
@@ -41,6 +47,21 @@ export function BigBookOutstandingTabs({
   description = "Credit and Future Credit can be settled or invoiced. Both are grouped by Type + Actor + Currency; Future Credit stays out of cash totals until Actualize. Debt payments create Out ledger entries."
 }: Props) {
   const [outstandingTab, setOutstandingTab] = useState<OutstandingTabId>("credit");
+  const [transactionTypeKey, setTransactionTypeKey] = useState(ALL_TRANSACTION_TYPES_KEY);
+  const futureSummary = useMemo(
+    () => summarizeFutureCreditsByTransactionType(vendorActorOutstandingFuture),
+    [vendorActorOutstandingFuture]
+  );
+  const filteredFutureRows = useMemo(
+    () => filterFutureCreditRowsByTransactionType(vendorActorOutstandingFuture, transactionTypeKey),
+    [vendorActorOutstandingFuture, transactionTypeKey]
+  );
+
+  useEffect(() => {
+    if (transactionTypeKey === ALL_TRANSACTION_TYPES_KEY) return;
+    const stillVisible = futureSummary.some((row) => row.key === transactionTypeKey);
+    if (!stillVisible) setTransactionTypeKey(ALL_TRANSACTION_TYPES_KEY);
+  }, [futureSummary, transactionTypeKey]);
 
   return (
     <section className="card min-w-0 overflow-hidden">
@@ -74,17 +95,29 @@ export function BigBookOutstandingTabs({
 
       {outstandingTab === "future-credit" ? (
         <div className="mt-4">
-          <h3 className="text-base font-semibold">Outstanding Future Credit by Type and Actor</h3>
+          <h3 className="text-base font-semibold">Outstanding Future Credit</h3>
           <p className="mt-1 text-sm text-muted">
             Obligations expected later, grouped by Type + Actor + Currency — excluded from cash
-            totals until Actualize. Settlements (inflow) are allowed without actualizing first.
-            One settlement per credit lets you choose which Future Credit lines to settle and leave
-            the rest open.
+            totals until Actualize. A summary groups those rows by Transaction Type. A Type with
+            no mapping shows a blank Transaction Type and rolls into Unassigned.
+            Settlements (inflow) are allowed without actualizing first. One settlement per credit
+            lets you choose which Future Credit lines to settle and leave the rest open.
           </p>
-          <BigBookVendorActorOutstandingFutureTable
+          <BigBookFutureCreditTransactionTypeSummary
             rows={vendorActorOutstandingFuture}
+            selectedKey={transactionTypeKey}
+            onSelect={setTransactionTypeKey}
+          />
+          <h4 className="mt-6 text-sm font-semibold">By Type and Actor</h4>
+          <BigBookVendorActorOutstandingFutureTable
+            rows={filteredFutureRows}
             detailFilters={detailFilters}
             onActualized={onChanged}
+            emptyMessage={
+              transactionTypeKey === ALL_TRANSACTION_TYPES_KEY
+                ? undefined
+                : "No open Future Credits for this transaction type."
+            }
           />
         </div>
       ) : null}

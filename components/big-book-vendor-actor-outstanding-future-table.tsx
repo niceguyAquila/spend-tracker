@@ -10,13 +10,15 @@ type Props = {
   rows: BigBookVendorActorOutstandingRow[];
   detailFilters?: OutstandingDetailFilters;
   onActualized?: () => void;
+  emptyMessage?: string;
 };
 
 /** Future Credit outstanding: settle/invoice allowed; Actualize remains optional. */
 export function BigBookVendorActorOutstandingFutureTable({
   rows,
   detailFilters,
-  onActualized
+  onActualized,
+  emptyMessage
 }: Props) {
   return (
     <BigBookVendorActorOutstandingTable
@@ -24,6 +26,7 @@ export function BigBookVendorActorOutstandingFutureTable({
       detailFilters={detailFilters}
       creditKind="future"
       onSettled={onActualized}
+      emptyMessage={emptyMessage}
     />
   );
 }

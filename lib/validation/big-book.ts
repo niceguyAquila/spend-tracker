@@ -305,6 +305,35 @@ export const bigBookCreditActualizeSchema = z.object({
   actualized: z.boolean()
 });
 
+export const bigBookTransactionTypeCreateSchema = z.object({
+  code: entityCodeSchema("Transaction Type code"),
+  name: entityNameSchema("Transaction Type name"),
+  sort_order: entitySortOrderSchema()
+});
+
+export const bigBookTransactionTypeUpdateSchema = z.object({
+  id: z.string().uuid(),
+  code: entityCodeSchema("Transaction Type code").optional(),
+  name: entityNameSchema("Transaction Type name").optional(),
+  is_active: z.boolean().optional(),
+  sort_order: entitySortOrderSchema()
+});
+
+export const bigBookTypeTransactionTypeMapCreateSchema = z.object({
+  entry_type_id: z.string().uuid("Select a type."),
+  transaction_type_id: z.string().uuid("Select a transaction type.")
+});
+
+export const bigBookTypeTransactionTypeMapUpdateSchema = z.object({
+  id: z.string().uuid(),
+  entry_type_id: z.string().uuid("Select a type.").optional(),
+  transaction_type_id: z.string().uuid("Select a transaction type.").optional()
+});
+
+export const bigBookTypeTransactionTypeMapDeleteSchema = z.object({
+  id: z.string().uuid()
+});
+
 export const bigBookTypeVendorTypeMapCreateSchema = z.object({
   entry_type_id: z.string().uuid("Select a type."),
   vendor_type_id: z.string().uuid("Select a vendor type.")

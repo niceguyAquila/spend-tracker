@@ -10,6 +10,8 @@ import type {
   BigBookInvoiceWallet,
   BigBookLedgerType,
   BigBookLedgerTypeInvoiceProfile,
+  BigBookTransactionType,
+  BigBookTypeTransactionTypeMap,
   BigBookTypeVendorTypeMap,
   BigBookVendor,
   BigBookVendorType
@@ -24,6 +26,8 @@ import { TablePaginationBar } from "@/components/ui/table-pagination-bar";
 import { TableEmptyState } from "@/components/ui/table-empty-state";
 import { sliceForPage, useTablePagination } from "@/lib/table-pagination";
 import { BigBookTypeVendorTypeMapSection } from "@/components/big-book-type-vendor-type-map-section";
+import { BigBookTransactionTypesSection } from "@/components/big-book-transaction-types-section";
+import { BigBookTypeTransactionTypeMapSection } from "@/components/big-book-type-transaction-type-map-section";
 import { BigBookWalletsSettingsSection } from "@/components/big-book-wallets-settings-section";
 import { BigBookTypeInvoiceProfilesSection } from "@/components/big-book-type-invoice-profiles-section";
 import { BigBookEntryAuditHistorySection } from "@/components/big-book-entry-audit-history-section";
@@ -31,6 +35,7 @@ import {
   SettingsCategoryTabBar,
   SettingsDangerZonePanel
 } from "@/components/settings-category-tab-bar";
+import { SetupRequiredCard } from "@/components/ui/setup-required-card";
 import { sortByDisplayLabel } from "@/lib/ui/sort-by-display-label";
 import { DANGER_ZONE_TAB_ID, type SettingsCategoryTab } from "@/lib/ui/settings-tabs";
 import { useSettingsTab } from "@/lib/ui/use-settings-tab";
@@ -39,6 +44,7 @@ type StatusFilter = "all" | "active" | "inactive";
 
 const BIG_BOOK_SETTINGS_TABS = [
   { id: "types", label: "Types", icon: "types" },
+  { id: "transaction-types", label: "Transaction Types", icon: "transaction-types" },
   { id: "vendor-types", label: "Vendor Types", icon: "vendor-types" },
   { id: "vendors", label: "Vendor Names", icon: "vendors" },
   { id: "action-by", label: "Action By", icon: "action-by" },
@@ -46,6 +52,7 @@ const BIG_BOOK_SETTINGS_TABS = [
   { id: "wallets", label: "Invoice Wallets", icon: "wallets" },
   { id: "actors", label: "Actor Mapping", icon: "actors" },
   { id: "type-vendor-map", label: "Type → Vendor Map", icon: "type-vendor-map" },
+  { id: "type-transaction-map", label: "Type → Transaction Type", icon: "type-transaction-map" },
   { id: "invoice-presets", label: "Invoice Presets", icon: "invoice-presets" },
   { id: "history", label: "History", icon: "history" },
   { id: DANGER_ZONE_TAB_ID, label: "Danger zone", icon: "danger-zone" }
@@ -64,6 +71,10 @@ type Props = {
   initialActors: BigBookActor[];
   allowedUsers: BigBookAllowedUserOption[];
   initialTypeVendorTypeMaps?: BigBookTypeVendorTypeMap[];
+  initialTransactionTypes?: BigBookTransactionType[];
+  initialTypeTransactionTypeMaps?: BigBookTypeTransactionTypeMap[];
+  /** Set when the Transaction Type tables are missing. Other settings tabs still render. */
+  transactionTypeSetupError?: string | null;
   initialWallets?: BigBookInvoiceWallet[];
   initialTypeInvoiceProfiles?: BigBookLedgerTypeInvoiceProfile[];
 };
@@ -102,6 +113,9 @@ export function BigBookSettingsPanel({
   initialActors,
   allowedUsers,
   initialTypeVendorTypeMaps = [],
+  initialTransactionTypes = [],
+  initialTypeTransactionTypeMaps = [],
+  transactionTypeSetupError = null,
   initialWallets = [],
   initialTypeInvoiceProfiles = []
 }: Props) {
@@ -955,12 +969,40 @@ export function BigBookSettingsPanel({
       </section>
       ) : null}
 
+      {activeTab === "transaction-types" ? (
+        transactionTypeSetupError ? (
+          <SetupRequiredCard
+            title="Transaction Type setup required"
+            message="Apply the Transaction Type migration in supabase/migrations, then refresh. Other settings stay available."
+            error={transactionTypeSetupError}
+          />
+        ) : (
+          <BigBookTransactionTypesSection initialTransactionTypes={initialTransactionTypes} />
+        )
+      ) : null}
+
       {activeTab === "type-vendor-map" ? (
       <BigBookTypeVendorTypeMapSection
         initialMaps={initialTypeVendorTypeMaps}
         types={initialTypes}
         vendorTypes={initialVendorTypes}
       />
+      ) : null}
+
+      {activeTab === "type-transaction-map" ? (
+        transactionTypeSetupError ? (
+          <SetupRequiredCard
+            title="Transaction Type setup required"
+            message="Apply the Transaction Type migration in supabase/migrations, then refresh. Other settings stay available."
+            error={transactionTypeSetupError}
+          />
+        ) : (
+          <BigBookTypeTransactionTypeMapSection
+            initialMaps={initialTypeTransactionTypeMaps}
+            types={initialTypes}
+            transactionTypes={initialTransactionTypes}
+          />
+        )
       ) : null}
 
       <BigBookEntryAuditHistorySection active={activeTab === "history"} />

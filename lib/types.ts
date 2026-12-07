@@ -11,6 +11,17 @@ export type BigBookLedgerType = {
   updated_at: string;
 };
 
+/** Classification of a ledger Type. Not stored on ledger entries. */
+export type BigBookTransactionType = {
+  id: string;
+  code: string;
+  name: string;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+};
+
 /** Invoice PIC + PDF styling preset for a ledger type (group). */
 export type BigBookLedgerTypeInvoiceProfile = {
   type_id: string;
@@ -35,6 +46,19 @@ export type BigBookVendorType = {
   sort_order: number;
   created_at: string;
   updated_at: string;
+};
+
+/** 1:1 Type → Transaction Type. Many Types may share one Transaction Type. */
+export type BigBookTypeTransactionTypeMap = {
+  id: string;
+  entry_type_id: string;
+  transaction_type_id: string;
+  created_at: string;
+  updated_at: string;
+  type_name?: string;
+  type_code?: string;
+  transaction_type_name?: string;
+  transaction_type_code?: string;
 };
 
 /** 1:1 Type → Vendor Type mapping used to auto-fill Vendor Type on ledger create/edit. */
@@ -333,6 +357,12 @@ export type BigBookVendorActorOutstandingRow = {
    */
   entry_type_id: string | null;
   type_name: string;
+  /**
+   * Resolved from the Type → Transaction Type map. Present on Future Credit rows.
+   * Null when that Type has no mapping yet.
+   */
+  transaction_type_id?: string | null;
+  transaction_type_name?: string | null;
   actor_id: string;
   actor_code: "A" | "B";
   actor_display_name: string;

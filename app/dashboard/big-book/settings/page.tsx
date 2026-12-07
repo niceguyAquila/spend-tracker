@@ -6,6 +6,8 @@ import {
   getBigBookInvoiceWallets,
   getBigBookLedgerTypeInvoiceProfiles,
   getBigBookLedgerTypes,
+  getBigBookTransactionTypes,
+  getBigBookTypeTransactionTypeMaps,
   getBigBookTypeVendorTypeMaps,
   getBigBookVendorTypes,
   getBigBookVendors
@@ -13,38 +15,62 @@ import {
 import { BigBookSettingsPanel } from "@/components/big-book-settings-panel";
 import { PageHeader } from "@/components/ui/page-header";
 import { SetupRequiredCard } from "@/components/ui/setup-required-card";
+import type { BigBookTransactionType, BigBookTypeTransactionTypeMap } from "@/lib/types";
+
+async function loadTransactionTypeSetup(): Promise<{
+  transactionTypes: BigBookTransactionType[];
+  typeTransactionTypeMaps: BigBookTypeTransactionTypeMap[];
+  error: string | null;
+}> {
+  try {
+    const [transactionTypes, typeTransactionTypeMaps] = await Promise.all([
+      getBigBookTransactionTypes({ includeInactive: true }),
+      getBigBookTypeTransactionTypeMaps()
+    ]);
+    return { transactionTypes, typeTransactionTypeMaps, error: null };
+  } catch (error) {
+    const errorText = error instanceof Error ? error.message : "Transaction Type tables are unavailable.";
+    return { transactionTypes: [], typeTransactionTypeMaps: [], error: errorText };
+  }
+}
 
 export default async function BigBookSettingsPage() {
   try {
     const [
-      types,
-      vendorTypes,
-      vendors,
-      actionBy,
-      pockets,
-      actors,
-      allowedUsers,
-      typeVendorTypeMaps,
-      wallets,
-      typeInvoiceProfiles
+      [
+        types,
+        vendorTypes,
+        vendors,
+        actionBy,
+        pockets,
+        actors,
+        allowedUsers,
+        typeVendorTypeMaps,
+        wallets,
+        typeInvoiceProfiles
+      ],
+      transactionTypeSetup
     ] = await Promise.all([
-      getBigBookLedgerTypes({ includeInactive: true }),
-      getBigBookVendorTypes({ includeInactive: true }),
-      getBigBookVendors({ includeInactive: true }),
-      getBigBookActionBy({ includeInactive: true }),
-      getBigBookActorPockets({ includeInactive: true }),
-      getBigBookActors(),
-      getBigBookAllowedUsers(),
-      getBigBookTypeVendorTypeMaps(),
-      getBigBookInvoiceWallets({ includeInactive: true }),
-      getBigBookLedgerTypeInvoiceProfiles()
+      Promise.all([
+        getBigBookLedgerTypes({ includeInactive: true }),
+        getBigBookVendorTypes({ includeInactive: true }),
+        getBigBookVendors({ includeInactive: true }),
+        getBigBookActionBy({ includeInactive: true }),
+        getBigBookActorPockets({ includeInactive: true }),
+        getBigBookActors(),
+        getBigBookAllowedUsers(),
+        getBigBookTypeVendorTypeMaps(),
+        getBigBookInvoiceWallets({ includeInactive: true }),
+        getBigBookLedgerTypeInvoiceProfiles()
+      ]),
+      loadTransactionTypeSetup()
     ]);
 
     return (
       <div className="space-y-6">
         <PageHeader
           title="Big Book Settings"
-          description="Manage types, invoice group PIC presets, type→vendor type mappings, vendor types, vendor names, Action By, actor pockets, invoice wallets, and global Actor A/B mapping."
+          description="Manage types, transaction types, type→transaction type mappings, invoice group PIC presets, type→vendor type mappings, vendor types, vendor names, Action By, actor pockets, invoice wallets, and global Actor A/B mapping."
         />
         <BigBookSettingsPanel
           initialTypes={types}
@@ -55,6 +81,9 @@ export default async function BigBookSettingsPage() {
           initialActors={actors}
           allowedUsers={allowedUsers}
           initialTypeVendorTypeMaps={typeVendorTypeMaps}
+          initialTransactionTypes={transactionTypeSetup.transactionTypes}
+          initialTypeTransactionTypeMaps={transactionTypeSetup.typeTransactionTypeMaps}
+          transactionTypeSetupError={transactionTypeSetup.error}
           initialWallets={wallets}
           initialTypeInvoiceProfiles={typeInvoiceProfiles}
         />
