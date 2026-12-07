@@ -37,6 +37,7 @@ import {
   parseExpectedUpdatedAt,
   resolveOptimisticMiss
 } from "@/lib/db/optimistic-lock";
+import { settledObligationEditMessage } from "@/lib/big-book/obligation-edit";
 
 export async function GET(request: Request) {
   const authCheck = await requireAdminApi();
@@ -363,6 +364,22 @@ export async function PATCH(request: Request) {
   const isCredit = Boolean(payload.is_credit);
   const isFutureCredit = isCredit && Boolean(payload.is_future_credit);
   const isDebt = isCredit ? false : Boolean(payload.is_debt);
+
+  const { data: current, error: currentError } = await supabase
+    .from("business_ledger_entries")
+    .select("id, is_credit, is_future_credit, is_debt, credit_settled_at, debt_settled_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (currentError) {
+    return NextResponse.json({ error: currentError.message }, { status: 400 });
+  }
+  if (!current) {
+    return NextResponse.json({ error: "Entry not found." }, { status: 404 });
+  }
+  const settledMessage = settledObligationEditMessage(current);
+  if (settledMessage) {
+    return NextResponse.json({ error: settledMessage, code: "obligation_settled" }, { status: 409 });
+  }
 
   // Payment amount, rate, and cash flow are fixed once allocated (database guard).
   // Currency can be corrected. Retargeting a settlement is delete + record again.

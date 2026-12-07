@@ -2,6 +2,8 @@
 
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { BigBookOpenObligationEditModal } from "@/components/big-book-open-obligation-edit-modal";
 import type {
   BigBookVendorActorOutstandingDebtRow,
   BigBookVendorActorOutstandingEntry
@@ -97,6 +99,7 @@ export function BigBookVendorActorOutstandingDebtTable({
   detailFilters,
   onSettled
 }: Props) {
+  const router = useRouter();
   const [sortKey, setSortKey] = useState<SortKey>("currency");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
@@ -109,6 +112,7 @@ export function BigBookVendorActorOutstandingDebtTable({
   const [paySubmitting, setPaySubmitting] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
   const [payMessage, setPayMessage] = useState<string | null>(null);
+  const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [rowPayLoadingKey, setRowPayLoadingKey] = useState<string | null>(null);
 
   const sortedRows = useMemo(
@@ -540,6 +544,10 @@ export function BigBookVendorActorOutstandingDebtTable({
                   onToggleSelected={() => void toggleRowSelected(row)}
                   onToggleDebt={(debtId) => toggleDebtSelected(row, debtId)}
                   onPay={() => void preparePayFromRow(row)}
+                  onEditEntry={(entryId) => {
+                    setPayError(null);
+                    setEditingEntryId(entryId);
+                  }}
                 />
               );
             })}
@@ -633,6 +641,23 @@ export function BigBookVendorActorOutstandingDebtTable({
         }}
         onSubmit={(payload) => void submitBulkDebtPay(payload)}
       />
+
+      <BigBookOpenObligationEditModal
+        open={Boolean(editingEntryId)}
+        entryId={editingEntryId}
+        kind="debt"
+        onOpenChange={(open) => {
+          if (!open) setEditingEntryId(null);
+        }}
+        onSaved={() => {
+          setEditingEntryId(null);
+          setPayMessage("Debt record updated.");
+          setDetailsByKey({});
+          setExpandedKeys(new Set());
+          if (onSettled) onSettled();
+          else router.refresh();
+        }}
+      />
     </div>
   );
 }
@@ -648,7 +673,8 @@ function DebtSummaryRows({
   onToggleExpand,
   onToggleSelected,
   onToggleDebt,
-  onPay
+  onPay,
+  onEditEntry
 }: {
   row: BigBookVendorActorOutstandingDebtRow;
   index: number;
@@ -661,6 +687,7 @@ function DebtSummaryRows({
   onToggleSelected: () => void;
   onToggleDebt: (debtId: string) => void;
   onPay: () => void;
+  onEditEntry: (entryId: string) => void;
 }) {
   return (
     <>
@@ -726,6 +753,7 @@ function DebtSummaryRows({
               details={details}
               selectedDebtIds={selectedDebtIds}
               onToggleDebt={onToggleDebt}
+              onEditEntry={onEditEntry}
             />
           </td>
         </tr>
@@ -737,11 +765,13 @@ function DebtSummaryRows({
 function DebtNestedTable({
   details,
   selectedDebtIds,
-  onToggleDebt
+  onToggleDebt,
+  onEditEntry
 }: {
   details: DetailState | undefined;
   selectedDebtIds: Set<string>;
   onToggleDebt: (debtId: string) => void;
+  onEditEntry: (entryId: string) => void;
 }) {
   if (!details || details.status === "loading") {
     return <p className="text-sm text-muted">Loading open debts…</p>;
@@ -773,6 +803,7 @@ function DebtNestedTable({
             <th className="px-3 py-1.5 font-medium">Amount</th>
             <th className="px-3 py-1.5 font-medium">Remark</th>
             <th className="px-3 py-1.5 font-medium">Ledger</th>
+            <th className="px-3 py-1.5 font-medium text-right">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -818,6 +849,19 @@ function DebtNestedTable({
                 >
                   View in ledger
                 </Link>
+              </td>
+              <td className="px-3 py-1.5 text-right">
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  aria-label={`Edit debt ${entry.explanation}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onEditEntry(entry.id);
+                  }}
+                >
+                  Edit
+                </button>
               </td>
             </tr>
           ))}

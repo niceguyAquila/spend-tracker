@@ -154,7 +154,18 @@ describe("big book entries route", () => {
     });
     deleteMaybeSingleMock.mockResolvedValue({ data: { id: "entry-1" }, error: null });
     deleteInMock.mockResolvedValue({ error: null });
-    creditLookupMaybeSingleMock.mockResolvedValue({ data: null, error: null });
+    creditLookupMaybeSingleMock.mockResolvedValue({
+      data: {
+        id: "55555555-5555-4555-8555-555555555555",
+        is_credit: false,
+        is_future_credit: false,
+        is_debt: false,
+        credit_settled_at: null,
+        debt_settled_at: null,
+        updated_at: EXPECTED_UPDATED_AT
+      },
+      error: null
+    });
     creditLookupListResultMock.mockReturnValue({ data: [], error: null });
     rpcMock.mockResolvedValue({
       data: { deleted_ids: ["entry-1"], cascaded: false },
@@ -1040,15 +1051,68 @@ describe("big book entries route", () => {
   });
 
 
-  it("returns 409 when patch loses an optimistic lock", async () => {
-    updateMaybeSingleMock.mockResolvedValueOnce({ data: null, error: null });
+  it("rejects a patch when the credit or debt is already settled", async () => {
     creditLookupMaybeSingleMock.mockResolvedValueOnce({
       data: {
         id: "55555555-5555-4555-8555-555555555555",
-        updated_at: "2026-04-24T00:00:00.000Z"
+        is_credit: true,
+        is_future_credit: true,
+        is_debt: false,
+        credit_settled_at: "2026-05-01T00:00:00.000Z",
+        debt_settled_at: null
       },
       error: null
     });
+
+    const { PATCH } = await import("@/app/api/big-book/entries/route");
+    const request = new Request("https://app.localhost/api/big-book/entries", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: "55555555-5555-4555-8555-555555555555",
+        expected_updated_at: EXPECTED_UPDATED_AT,
+        entry_date: "2026-04-23",
+        entry_direction: "profit",
+        entry_type_id: "11111111-1111-4111-8111-111111111111",
+        explanation: "Settled future credit",
+        amount: 10,
+        currency_code: "USDT",
+        remark: "",
+        responsible_actor_id: "22222222-2222-4222-8222-222222222222",
+        is_credit: true,
+        is_future_credit: true
+      })
+    });
+
+    const response = await PATCH(request);
+    const data = await response.json();
+    expect(response.status).toBe(409);
+    expect(data.code).toBe("obligation_settled");
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 409 when patch loses an optimistic lock", async () => {
+    updateMaybeSingleMock.mockResolvedValueOnce({ data: null, error: null });
+    creditLookupMaybeSingleMock
+      .mockResolvedValueOnce({
+        data: {
+          id: "55555555-5555-4555-8555-555555555555",
+          is_credit: false,
+          is_future_credit: false,
+          is_debt: false,
+          credit_settled_at: null,
+          debt_settled_at: null,
+          updated_at: EXPECTED_UPDATED_AT
+        },
+        error: null
+      })
+      .mockResolvedValueOnce({
+        data: {
+          id: "55555555-5555-4555-8555-555555555555",
+          updated_at: "2026-04-24T00:00:00.000Z"
+        },
+        error: null
+      });
 
     const { PATCH } = await import("@/app/api/big-book/entries/route");
     const request = new Request("https://app.localhost/api/big-book/entries", {
